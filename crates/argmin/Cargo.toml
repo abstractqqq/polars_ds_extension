@@ -1,0 +1,54 @@
+[package]
+name = "argmin"
+version = "0.11.0"
+authors = ["Stefan Kroboth <stefan.kroboth@gmail.com>"]
+edition = "2021"
+license = "MIT OR Apache-2.0"
+publish = false
+description = "Private Faer-specific optimization algorithms for polars-ds"
+homepage = "https://argmin-rs.org"
+repository = "https://github.com/argmin-rs/argmin"
+readme = "README.md"
+keywords = ["optimization", "math", "science"]
+categories = ["science"]
+exclude = []
+
+[lib]
+# Retained upstream core examples also reference solvers omitted from this fork.
+doctest = false
+
+[dependencies]
+anyhow = "1.0"
+paste = { version = "1", optional = true }
+num-traits = { version = "0.2", optional = true }
+thiserror = { version = "2.0", optional = true }
+web-time = { version = "1.1.0", optional = true }
+faer = { git = "https://codeberg.org/sarah-quinones/faer", rev = "8377404e78", default-features = false, features = ["nightly", "rayon", "sparse-linalg"] }
+ctrlc = { version = "3.2.4", features = ["termination"], optional = true }
+rayon = { version = "1.6.0", optional = true }
+serde = { version = "1.0", features = ["derive"], optional = true }
+
+[dev-dependencies]
+approx = "0.5.0"
+rand = "0.9.3"
+rand_distr = "0.5"
+
+[features]
+default = []
+legacy = ["dep:paste", "dep:num-traits", "dep:thiserror", "dep:web-time"]
+serde1 = ["legacy", "dep:serde", "faer/serde"]
+ctrlc = ["legacy", "dep:ctrlc"]
+rayon = ["legacy", "dep:rayon"]
+
+[[bench]]
+name = "compare_paths"
+harness = false
+required-features = ["legacy"]
+
+[[test]]
+name = "optimization"
+required-features = ["legacy"]
+
+[[example]]
+name = "compare_faer"
+required-features = ["legacy"]
