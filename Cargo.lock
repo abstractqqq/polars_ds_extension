@@ -59,32 +59,13 @@ dependencies = [
 [[package]]
 name = "argmin"
 version = "0.11.0"
-source = "git+https://github.com/abstractqqq/argmin.git?branch=main#77cbfe9ef6c04f03efbe50bdbfa24e4654cef68d"
 dependencies = [
  "anyhow",
- "argmin-math",
+ "faer",
  "num-traits",
  "paste",
- "rand 0.9.5",
- "rand_xoshiro",
  "thiserror 2.0.21",
  "web-time",
-]
-
-[[package]]
-name = "argmin-math"
-version = "0.5.1"
-source = "git+https://github.com/abstractqqq/argmin.git?branch=main#77cbfe9ef6c04f03efbe50bdbfa24e4654cef68d"
-dependencies = [
- "anyhow",
- "cfg-if",
- "faer",
- "faer-traits",
- "num-complex",
- "num-integer",
- "num-traits",
- "rand 0.9.5",
- "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -2656,7 +2637,6 @@ version = "0.14.0"
 dependencies = [
  "approx",
  "argmin",
- "argmin-math",
  "faer",
  "faer-traits",
  "foldhash 0.2.0",
@@ -3043,15 +3023,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "caa0f4137e1c0a72f4c651489402276c8e8e1cf081f3b0ba156d2cbeef09e86a"
 dependencies = [
  "rand_core 0.10.1",
-]
-
-[[package]]
-name = "rand_xoshiro"
-version = "0.7.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f703f4665700daf5512dcca5f43afa6af89f09db47fb56be587f80636bda2d41"
-dependencies = [
- "rand_core 0.9.5",
 ]
 
 [[package]]

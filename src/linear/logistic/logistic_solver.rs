@@ -1,7 +1,12 @@
-use argmin::core::{CostFunction, Error, Executor, Gradient};
-use argmin::solver::{linesearch::MoreThuenteLineSearch, quasinewton::LBFGS};
+#[cfg(feature = "legacy")]
+use argmin::legacy::core::{CostFunction, Executor, Gradient};
+#[cfg(feature = "legacy")]
+use argmin::legacy::solver::{linesearch::MoreThuenteLineSearch, quasinewton::LBFGS};
+use argmin::Error;
 use core::f64;
-use faer::{Mat, MatRef, Scale};
+#[cfg(feature = "legacy")]
+use faer::Scale;
+use faer::{Mat, MatRef};
 use rand::rngs::StdRng;
 use rand::{Rng, SeedableRng};
 use rand_distr::Normal;
@@ -37,6 +42,7 @@ struct LogRegProblem<'a> {
     l2_reg: Option<f64>,
 }
 
+#[cfg(feature = "legacy")]
 impl<'a> CostFunction for LogRegProblem<'a> {
     type Param = Mat<f64>; // Weights/coefficients
     type Output = f64;
@@ -74,6 +80,7 @@ impl<'a> CostFunction for LogRegProblem<'a> {
     }
 }
 
+#[cfg(feature = "legacy")]
 impl<'a> Gradient for LogRegProblem<'a> {
     type Param = Mat<f64>;
     type Gradient = Mat<f64>;
@@ -101,7 +108,8 @@ impl<'a> Gradient for LogRegProblem<'a> {
 }
 
 /// Solving logistic regression with faer. The bias (intercept) should already be added in x
-pub fn faer_logistic_reg(
+#[cfg(feature = "legacy")]
+pub fn faer_logistic_reg_legacy(
     x: MatRef<f64>,
     y: MatRef<f64>,
     add_bias: bool,
@@ -142,5 +150,155 @@ pub fn faer_logistic_reg(
             None => Mat::full(nrows, 1, f64::NAN),
         },
         Err(_) => Mat::full(nrows, 1, f64::NAN),
+    }
+}
+
+/// Production logistic-regression entry point uses the buffer-reusing solver.
+pub use faer_logistic_reg_optimized as faer_logistic_reg;
+
+/// Fused logistic objective retaining one prediction/residual buffer across evaluations.
+struct LogRegProblemFaer<'a> {
+    problem: LogRegProblem<'a>,
+    residual: Mat<f64>,
+}
+
+impl argmin::solver::quasinewton::FaerObjective for LogRegProblemFaer<'_> {
+    fn evaluate(
+        &mut self,
+        w: MatRef<'_, f64>,
+        mut gradient: faer::MatMut<'_, f64>,
+    ) -> Result<f64, Error> {
+        let p = &self.problem;
+        let m = p.y.nrows() as f64;
+        faer::linalg::matmul::matmul(
+            self.residual.as_mut(),
+            faer::Accum::Replace,
+            p.x,
+            w,
+            1.0,
+            faer::Par::Seq,
+        );
+        let loss =
+            p.y.col(0)
+                .iter()
+                .zip(self.residual.col(0).iter())
+                .map(|(y, z)| stable_log_loss(*y, *z))
+                .sum::<f64>();
+        faer::zip!(&mut self.residual, p.y).for_each(|faer::unzip!(z, y)| {
+            *z = (stable_sigmoid(*z) - *y) * (1.0 / m);
+        });
+        faer::linalg::matmul::matmul(
+            gradient.as_mut(),
+            faer::Accum::Replace,
+            p.x.transpose(),
+            self.residual.as_ref(),
+            1.0,
+            faer::Par::Seq,
+        );
+        let mut cost = loss / m;
+        if let Some(lambda) = p.l2_reg {
+            let n_params = w.nrows() - p.add_bias as usize;
+            cost += w
+                .col(0)
+                .iter()
+                .take(n_params)
+                .map(|x| x.powi(2))
+                .sum::<f64>()
+                * 0.5
+                * lambda;
+            for i in 0..n_params {
+                gradient[(i, 0)] += lambda * w[(i, 0)];
+            }
+        }
+        Ok(cost)
+    }
+}
+
+/// Buffer-reusing logistic fit with the original initialization and penalty conventions.
+pub fn faer_logistic_reg_optimized(
+    x: MatRef<'_, f64>,
+    y: MatRef<'_, f64>,
+    add_bias: bool,
+    l1_reg: Option<f64>,
+    l2_reg: Option<f64>,
+    tol: f64,
+    max_iters: usize,
+) -> Mat<f64> {
+    use argmin::solver::quasinewton::{lbfgs_faer, LbfgsFaerOptions, LbfgsFaerWorkspace};
+    let n = x.ncols();
+    if n == 0 || x.nrows() == 0 || y.ncols() != 1 || y.nrows() != x.nrows() {
+        return Mat::full(n, 1, f64::NAN);
+    }
+    let mut objective = LogRegProblemFaer {
+        problem: LogRegProblem {
+            x,
+            y,
+            add_bias,
+            l2_reg,
+        },
+        residual: Mat::zeros(x.nrows(), 1),
+    };
+    let mut workspace = LbfgsFaerWorkspace::new(n, 10).unwrap();
+    let mut rng = StdRng::seed_from_u64(42);
+    let normal = Normal::new(0.0, 0.01).unwrap();
+    let mut w = Mat::from_fn(n, 1, |_, _| rng.sample(normal));
+    let options = LbfgsFaerOptions {
+        max_iters,
+        tolerance_grad: EPSILON.sqrt().max(tol),
+        l1_coeff: l1_reg.map(|l1| l1.max(EPSILON)),
+        ..Default::default()
+    };
+    match lbfgs_faer(&mut objective, w.as_mut(), options, &mut workspace) {
+        Ok(_) => w,
+        Err(_) => Mat::full(n, 1, f64::NAN),
+    }
+}
+
+#[cfg(test)]
+mod faer_objective_tests {
+    use super::*;
+    use argmin::solver::quasinewton::FaerObjective;
+
+    #[test]
+    fn fused_objective_matches_reference_and_finite_differences() {
+        let x = faer::mat![[0.4, 1.0], [-0.8, 1.0], [1.2, 1.0], [0.0, 1.0]];
+        let y = faer::mat![[1.0], [0.0], [0.0], [1.0]];
+        for bias in [false, true] {
+            for l2_reg in [None, Some(0.2)] {
+                let reference = LogRegProblem {
+                    x: x.as_ref(),
+                    y: y.as_ref(),
+                    add_bias: bias,
+                    l2_reg,
+                };
+                let mut w = faer::mat![[0.7], [-0.2]];
+                #[cfg(feature = "legacy")]
+                let expected_cost = reference.cost(&w).unwrap();
+                #[cfg(feature = "legacy")]
+                let expected_gradient = reference.gradient(&w).unwrap();
+                let mut objective = LogRegProblemFaer {
+                    problem: reference,
+                    residual: Mat::zeros(4, 1),
+                };
+                let mut gradient = Mat::zeros(2, 1);
+                let actual = objective.evaluate(w.as_ref(), gradient.as_mut()).unwrap();
+                assert!(actual.is_finite());
+                #[cfg(feature = "legacy")]
+                assert!((actual - expected_cost).abs() < 1e-14);
+                let analytic_gradient = gradient.clone();
+                for i in 0..2 {
+                    let analytic = analytic_gradient[(i, 0)];
+                    #[cfg(feature = "legacy")]
+                    assert!((analytic - expected_gradient[(i, 0)]).abs() < 1e-14);
+                    let initial = w[(i, 0)];
+                    w[(i, 0)] = initial + 1e-5;
+                    let plus = objective.evaluate(w.as_ref(), gradient.as_mut()).unwrap();
+                    w[(i, 0)] = initial - 1e-5;
+                    let minus = objective.evaluate(w.as_ref(), gradient.as_mut()).unwrap();
+                    w[(i, 0)] = initial;
+                    assert!((analytic - (plus - minus) / 2e-5).abs() < 1e-8);
+                }
+            }
+        }
     }
 }

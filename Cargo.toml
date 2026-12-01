@@ -7,6 +7,10 @@ edition = "2021"
 name = "_polars_ds"
 crate-type = ["cdylib"]
 
+[features]
+default = []
+legacy = ["argmin/legacy"]
+
 [dependencies]
 # For dependencies found in polars, keep it the same as polars to minimize duplicates
 # PyO3
@@ -39,10 +43,7 @@ faer = { git = "https://codeberg.org/sarah-quinones/faer", rev = "8377404e78", d
 ] }
 # faer = {version = "0.24", default-features = false, features = ["nightly", "rayon", "sparse-linalg"]}
 faer-traits = { git = "https://codeberg.org/sarah-quinones/faer", rev = "8377404e78" }
-argmin-math = { git = "https://github.com/abstractqqq/argmin.git", branch = "main", default-features = false, features = [
-    "faer_v0_custom",
-] }
-argmin = { git = "https://github.com/abstractqqq/argmin.git", branch = "main" }
+argmin = { path = "crates/argmin", default-features = false }
 # Numerical
 rand = "0.9.3"          # same as polars
 rand_distr = "0.5"      # same as polars
