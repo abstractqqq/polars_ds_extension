@@ -6,7 +6,7 @@ use crate::linear::NullPolicy;
 use crate::utils::{series_to_slice_with_extra_cap, IndexOrder};
 use faer::MatRef;
 use faer_traits::{math_utils::from_f64, RealField};
-use num::Float;
+use num_traits::Float;
 use polars::prelude::*;
 
 pub(super) fn rolling_ewls<N>(
@@ -46,7 +46,7 @@ where
         .collect::<PolarsResult<_>>()?;
     let extra = if kwargs.bias { nrows } else { 0 };
     let mut data = series_to_slice_with_extra_cap::<N>(&columns, IndexOrder::Fortran, extra)?;
-    data.extend(std::iter::repeat_n(num::one::<N::Native>(), extra));
+    data.extend(std::iter::repeat_n(num_traits::one::<N::Native>(), extra));
     let y = MatRef::from_column_major_slice(&data[..nrows], nrows, 1);
     let x = MatRef::from_column_major_slice(&data[nrows..], nrows, nfeats);
     let valid: Vec<bool> = (0..nrows)

@@ -7,7 +7,7 @@
 
 use faer::{linalg::solvers::Solve, Mat, MatRef, Side};
 use faer_traits::{math_utils::from_f64, RealField};
-use num::Float;
+use num_traits::Float;
 use std::ops::Range;
 
 struct CrossProducts<T: RealField + Float> {

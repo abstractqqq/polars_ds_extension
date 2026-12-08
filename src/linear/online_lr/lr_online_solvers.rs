@@ -7,7 +7,7 @@ use faer::{
     prelude::*,
 };
 use faer_traits::RealField;
-use num::Float;
+use num_traits::Float;
 
 pub struct OnlineLR<T: RealField + Float> {
     pub lambda: T,

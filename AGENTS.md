@@ -1,80 +1,35 @@
 # Instructions for AI agents
 
-## Scope and repository map
+## Scope
 
-`polars_ds` (installed as `polars-ds`) provides data science expressions and
-transformation pipelines for Polars. Python wrappers call a Rust extension built
-with Maturin and PyO3. Read `CONTRIBUTING.md` before changing the package.
+This branch is an intentionally reduced linear-regression-only experiment.
+Read `README.md`, `BINARY_SIZE.md`, and `CONTRIBUTING.md` before changing it.
+Do not restore unrelated APIs or dependencies. Preserve Float32 and Float64,
+weighted and regularized fits, inference, rolling/recursive fits, and the optional
+`LR`, `ElasticNet`, and `OnlineLR` model classes.
 
-- `python/polars_ds/exprs/`: public expression wrappers; exported through
-  `exprs/__init__.py` and `polars_ds/__init__.py`.
-- `python/polars_ds/pipeline/`: reusable transformations and fitted pipelines.
-- `python/polars_ds/linear_models.py`: persistent model interfaces.
-- `src/`: Rust implementations and Polars plugins.
-- `crates/argmin/`: local optimization dependency; change only when required.
-- `tests/`: Python regression tests and compatibility checks.
-- `examples/`, `docs/`, `maths/`, `benchmarks/`: usage, API documentation,
-  mathematical explanations, and performance evidence.
+Python expression wrappers live in `python/polars_ds/exprs/expr_linear.py`.
+Rust plugins live in `src/num_ext/`; solvers live in `src/linear/`.
+`src/pymodels/` implements persistent models. `src/stats_utils/` supports
+regression inference. Keep its third-party license notices.
 
-## Using the package
+## Usage
 
-Install the published package with `python -m pip install polars-ds`. Optional
-extras are `plot`, `models`, `compat`, and `all`; for example,
-`python -m pip install 'polars-ds[plot]'` installs visualization dependencies.
-Python requirements and Polars version exclusions are defined in `pyproject.toml`.
-
-Import Polars as `pl` and this package as `pds`. Most expression functions return
-`pl.Expr`; evaluate them in `select`, `with_columns`, or `group_by(...).agg(...)`.
-String arguments generally identify columns. Use `pl.lit(...)` for literal values
-where an expression is expected. Check the individual function's signature and
-docstring for supported dtypes, null handling, output shape, and defaults.
-
-Compare each row with a literal string:
+Functions return Polars expressions. String arguments identify columns; compose
+expressions in `select`, `with_columns`, and grouped or lazy queries. Inspect the
+function docstring for dtype, null handling, and output semantics.
 
 ```python
 import polars as pl
 import polars_ds as pds
 
-words = pl.DataFrame({"word": ["apple", "apply", "pear"]})
-distances = words.select(
-    pds.str_leven("word", pl.lit("apple")).alias("distance")
-)
-assert distances["distance"].to_list() == [0, 1, 4]
+df = pl.DataFrame({"x": [0., 1., 2., 3.], "y": [1., 3., 5., 7.]})
+result = df.select(pds.lin_reg("x", target="y", add_bias=True))
+assert abs(result.item()[0] - 2.0) < 1e-10
 ```
 
-Compute metrics per group using a lazy query:
-
-```python
-scores = pl.DataFrame({
-    "segment": ["a", "a", "b", "b"],
-    "actual": [0, 1, 0, 1],
-    "predicted": [0.1, 0.9, 0.2, 0.8],
-})
-metrics = (
-    scores.lazy()
-    .group_by("segment")
-    .agg(
-        pds.query_roc_auc("actual", "predicted").alias("auc"),
-        pds.query_log_loss("actual", "predicted").alias("log_loss"),
-    )
-    .collect()
-)
-assert metrics["auc"].to_list() == [1.0, 1.0]
-```
-
-Fit a regression within a query:
-
-```python
-data = pl.DataFrame({"x": [0.0, 1.0, 2.0, 3.0], "y": [1.0, 3.0, 5.0, 7.0]})
-result = data.select(
-    pds.lin_reg("x", target="y", add_bias=True, return_pred=True).alias("fit")
-).unnest("fit")
-```
-
-For fitted preprocessing, use `Blueprint` and `Pipeline` from
-`polars_ds.pipeline`; see `examples/pipeline.ipynb` and
-`SKLEARN_COMPATIBILITY.md`. Fit transformations on training data and reuse the
-materialized pipeline for validation and inference.
+NumPy is optional and required only by `polars_ds.linear_models`; install the
+`models` extra when using those classes. Removed modules are unavailable.
 
 ## Conduct and contribution requirements
 
@@ -96,70 +51,26 @@ Apply these rules together with `CONTRIBUTING.md`:
 - Report checks actually run, their results, and any limitations. Never invent
   benchmark results or claim an unexecuted check passed.
 
-## Updating the package
+## Change and validation process
 
-1. Inspect the affected Python API, Rust implementation, tests, and documentation.
-   Preserve public behavior unless the requested change requires otherwise.
-2. Create or activate a virtual environment. Use the Rust toolchain pinned in
-   `rust-toolchain.toml`; do not substitute another toolchain without a reason.
-   The following commands are for a POSIX shell:
-
-   ```sh
-   python3 -m venv .venv
-   source .venv/bin/activate
-   python -m pip install -r requirements.txt
-   python -m pip install -r tests/requirements-test.txt
-   maturin develop --release --locked
-   ```
-
-   `make requirements` also installs documentation dependencies. On Windows,
-   activate `.venv\Scripts\Activate.ps1` from PowerShell instead.
-3. Implement the change at the appropriate layer. For a new Rust plugin, follow
-   neighboring plugin registration and Python wrapper patterns, expose its public
-   API, and document its arguments and output. Add regression tests for relevant
-   nulls, dtypes, empty inputs, groups, and execution modes.
-4. Rebuild with `maturin develop --release --locked` after Rust changes. Run the
-   affected tests first, then the full suite before submitting package changes:
-
-   ```sh
-   python -m pytest tests/test_metrics.py  # Example targeted test file
-   python -m pytest tests/test_*.py
-   cargo fmt --check
-   pre-commit run --all-files
-   ```
-
-   Run `cargo fmt` to correct Rust formatting. Pre-commit hooks may modify files;
-   review those changes and rerun checks. Add test dependencies to
-   `tests/requirements-test.txt` when needed.
-5. For compatibility-sensitive changes, follow `.github/workflows/python-tests.yml`.
-   It defines the Python/Polars matrix, minimum-version contracts, notebook and
-   documentation checks, lazy execution checks, and Rust validation. Whole-column
-   plugins can materialize input during streaming; do not promise bounded memory
-   merely because a query runs with the streaming engine.
-6. Update relevant docstrings, documentation, and examples. For documentation
-   changes, install `docs/requirements-docs.txt` and run `mkdocs build`.
-7. Describe the final behavior, rationale, validation, and substantial AI usage
-   in the pull request. Identify any compatibility or performance limitations.
-
-## Version updates and releases
-
-Keep the project version synchronized in these four locations:
-
-- `[project].version` in `pyproject.toml`.
-- `[package].version` in `Cargo.toml`.
-- The `polars_ds` package entry in `Cargo.lock`.
-- The editable `polars-ds` package entry in `uv.lock`.
-
-Use `0.14.1` in package metadata and `v0.14.1` for the corresponding release tag.
-Do not replace matching versions of unrelated dependencies or rewrite historical
-benchmark records. For a version-only update, preserve dependency resolutions.
-`polars_ds.__version__` reads installed distribution metadata; rebuild or
-reinstall before checking it.
-
-Before release, complete the checks above and review both GitHub workflows.
-`.github/workflows/CI.yml` builds and smoke-tests the source distribution and
-platform wheels. Its release job uploads artifacts to PyPI on tag pushes; its tag
-filter accepts any tag. Manual workflow dispatch builds artifacts but does not
-publish unless the run uses a tag ref. Push a release tag or publish artifacts
-only when the user has authorized a release. A request to bump the version alone
-does not authorize publication.
+1. Inspect the affected wrapper, plugin, solver, and tests. Keep behavior unchanged
+   unless the task explicitly requires a change.
+2. Activate a virtual environment and install `requirements.txt` and
+   `tests/requirements-test.txt`. Use `rust-toolchain.toml`'s pinned toolchain.
+3. Rebuild after Rust changes with `maturin develop --release --locked`.
+4. Run affected tests, then `python -m pytest tests/test_*.py`,
+   `cargo test --release --locked --example rcond_validation`,
+   `cargo fmt --check`, and `pre-commit run --all-files` before submitting.
+   Review auto-fixes. For documentation changes install
+   `docs/requirements-docs.txt` and run `mkdocs build`.
+5. Keep Python/Polars compatibility checks in `.github/workflows/python-tests.yml`.
+   Lazy or streaming execution does not imply bounded-memory regression.
+6. For dependency or build-profile changes, build a wheel, install it in isolation,
+   test the wheel, and update `BINARY_SIZE.md` with commands, byte counts, and
+   measurement limitations. Do not count optional NumPy as a core dependency.
+7. Keep project versions synchronized in `pyproject.toml`, `Cargo.toml`, the
+   `polars_ds` entry in `Cargo.lock`, and the `polars-ds` entry in `uv.lock`.
+   Preserve unrelated dependency pins. Installed `__version__` comes from metadata.
+8. Summarize behavior, validation, performance tradeoffs, and significant AI usage
+   in the pull request. This branch's CI does not publish to PyPI. Do not publish
+   this reduced package under the full package's release identity.

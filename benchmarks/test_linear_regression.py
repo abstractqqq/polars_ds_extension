@@ -7,17 +7,18 @@ from polars_ds.linear_models import LR
 from sklearn.linear_model import Lasso, LinearRegression, Ridge
 
 SEED = 208
+_rng = np.random.default_rng(SEED)
 
 SIZE = 100_000
 DF = (
-    pds.frame(size=SIZE)
+    pl.DataFrame({"row_num": range(SIZE)})
     .select(
-        pds.random(0.0, 1.0).alias("x1"),
-        pds.random(0.0, 1.0).alias("x2"),
-        pds.random(0.0, 1.0).alias("x3"),
-        pds.random(0.0, 1.0).alias("x4"),
-        pds.random(0.0, 1.0).alias("x5"),
-        pds.random_int(0, 4).alias("code"),
+        pl.lit(_rng.uniform(size=SIZE)).alias("x1"),
+        pl.lit(_rng.uniform(size=SIZE)).alias("x2"),
+        pl.lit(_rng.uniform(size=SIZE)).alias("x3"),
+        pl.lit(_rng.uniform(size=SIZE)).alias("x4"),
+        pl.lit(_rng.uniform(size=SIZE)).alias("x5"),
+        pl.lit(_rng.integers(0, 4, size=SIZE)).alias("code"),
         pl.Series(name="id", values=range(SIZE)),
     )
     .with_columns(
@@ -26,7 +27,7 @@ DF = (
         - pl.col("x3") * 0.15
         + pl.col("x4") * 0.2
         - pl.col("x5") * 0.13
-        + pds.random() * 0.0001,
+        + pl.lit(_rng.uniform(size=SIZE)) * 0.0001,
     )
 )
 
@@ -191,9 +192,7 @@ def test_pds_lin_reg_gate_on(benchmark, n):
 
     @benchmark
     def func():
-        df.select(
-            pds.lin_reg(*X_VARS, target="y", add_bias=False, singular_x_tol=1e-12).alias("c")
-        )
+        df.select(pds.lin_reg(*X_VARS, target="y", add_bias=False, singular_x_tol=1e-12).alias("c"))
 
 
 @pytest.mark.parametrize("n", SIZES)
@@ -203,6 +202,4 @@ def test_pds_lin_reg_gate_off(benchmark, n):
 
     @benchmark
     def func():
-        df.select(
-            pds.lin_reg(*X_VARS, target="y", add_bias=False, singular_x_tol=0.0).alias("c")
-        )
+        df.select(pds.lin_reg(*X_VARS, target="y", add_bias=False, singular_x_tol=0.0).alias("c"))

@@ -1,12 +1,10 @@
+# Experimental branch: never publish this reduced package to PyPI.
 name: CI
 
 permissions:
   id-token: write
 
 on:
-  push:
-    tags:
-      - "*"
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
@@ -58,8 +56,6 @@ jobs:
           pip install --force-reinstall --verbose dist/*.tar.gz
           python -c 'import polars_ds as pds'
           python -c 'from polars_ds import linear_models'
-          python -c 'from polars_ds.sample_and_split import *'
-          python -c 'from polars_ds.exprs.ts_features import *'
 
       - name: Upload sdist
         uses: actions/upload-artifact@v4
@@ -172,34 +168,9 @@ jobs:
           pip install -r requirements.txt
           python -c 'import polars_ds'
           python -c 'from polars_ds import linear_models'
-          python -c 'from polars_ds.sample_and_split import *'
 
       - name: Upload wheel
         uses: actions/upload-artifact@v4
         with:
           name: wheel-${{ matrix.package }}-${{ matrix.os }}-${{ matrix.architecture }}
           path: dist/*.whl
-
-  release:
-    name: Release
-    runs-on: ubuntu-latest
-    if: "startsWith(github.ref, 'refs/tags/')"
-    needs: [build-wheels, create-sdist]
-    permissions:
-        id-token: write
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: wheel-*
-          merge-multiple: true
-
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: sdist-*
-          merge-multiple: true
-
-      - name: Publish to PyPI
-        uses: PyO3/maturin-action@v1
-        with:
-          command: upload
-          args: --non-interactive --skip-existing *

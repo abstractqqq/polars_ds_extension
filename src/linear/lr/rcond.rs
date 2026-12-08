@@ -2,7 +2,7 @@
 
 use faer::{Mat, MatRef, Par};
 use faer_traits::RealField;
-use num::Float;
+use num_traits::Float;
 
 /// Truncated-SVD least squares with bounded Householder QR reduction.
 /// Ridge uses [X; sqrt(lambda) D], where D excludes the trailing intercept.

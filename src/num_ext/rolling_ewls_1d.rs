@@ -4,7 +4,7 @@ use super::linear_regression::SWWLRKwargs;
 use crate::linear::online_lr::ewls_1d::for_each_rolling_ewls_1d;
 use crate::utils::{series_to_slice, IndexOrder};
 use faer_traits::{math_utils::from_f64, RealField};
-use num::Float;
+use num_traits::Float;
 use polars::prelude::*;
 
 pub(super) fn rolling_ewls_1d<N>(inputs: &[Series], kwargs: SWWLRKwargs) -> PolarsResult<Series>

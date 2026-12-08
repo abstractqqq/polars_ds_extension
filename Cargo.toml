@@ -7,59 +7,15 @@ edition = "2021"
 name = "_polars_ds"
 crate-type = ["cdylib"]
 
-[features]
-default = []
-legacy = ["argmin/legacy"]
-
 [dependencies]
-# For dependencies found in polars, keep it the same as polars to minimize duplicates
-# PyO3
 pyo3 = { version = "0.29", features = ["abi3-py39", "extension-module"] }
-pyo3-polars = { version = "0.28", features = ["derive", "lazy"] }
-# Polars
-polars = { version = "0.55.2", features = [
-    "lazy",
-    "diff",
-    "array_count",
-    "abs",
-    "cross_join",
-    "rank",
-    "log",
-    "object",
-    "cum_agg",
-    "round_series",
-    "chunked_ids",
-    "dtype-i128",
-    "performant",
-    "streaming",
-    "ewma",
-], default-features = false }
-# Heavy math
-realfft = "*"
-faer = { git = "https://codeberg.org/sarah-quinones/faer", rev = "8377404e78", default-features = false, features = [
-    "nightly",
-    "rayon",
-    "sparse-linalg",
-] }
-# faer = {version = "0.24", default-features = false, features = ["nightly", "rayon", "sparse-linalg"]}
+pyo3-polars = { version = "0.28", features = ["derive", "dtype-struct"] }
+polars = { version = "0.55.2", default-features = false, features = ["dtype-struct"] }
+faer = { git = "https://codeberg.org/sarah-quinones/faer", rev = "8377404e78", default-features = false, features = ["std", "linalg", "nightly", "rayon"] }
 faer-traits = { git = "https://codeberg.org/sarah-quinones/faer", rev = "8377404e78" }
-argmin = { path = "crates/argmin", default-features = false }
-# Numerical
-rand = "0.9.3"          # same as polars
-rand_distr = "0.5"      # same as polars
-num = "*"
-ordered-float = "4.2.0"
-approx = "*"
-# Data Structures, Iteration Helpers
+num-traits = "0.2"
 itertools = "*"
-# Serialization
 serde = { version = "*", features = ["derive"] }
-# String related
-rapidfuzz = "0.5.0"
-inflections = "1.1.1"
-# Deprecated
-unicode-normalization = "0.1.24" # same as polars
-foldhash = "0.2.0"
 
 [profile.release]
 codegen-units = 1

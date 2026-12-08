@@ -44,6 +44,7 @@ import statistics
 import time
 from typing import List, Tuple
 
+import numpy as np
 import polars as pl
 import polars_ds as pds
 from polars_ds.linear_models import LR
@@ -57,8 +58,8 @@ SIZES = [64, 256, 1_024, 4_096, 16_384, 65_536, 262_144, 1_048_576]
 
 # iterations per measurement — large enough for median to converge, small
 # enough that the largest size finishes quickly.
-ITERS_LIN_REG = 200   # series_to_slice proxy
-ITERS_PREDICT = 500   # predict matmul proxy (lighter per-call)
+ITERS_LIN_REG = 200  # series_to_slice proxy
+ITERS_PREDICT = 500  # predict matmul proxy (lighter per-call)
 
 WARMUP = 10  # throw-away iterations before timing starts
 
@@ -67,13 +68,17 @@ WARMUP = 10  # throw-away iterations before timing starts
 # Helpers
 # ---------------------------------------------------------------------------
 
+
 def _make_df(rows: int, cols: int) -> pl.DataFrame:
     """Build a Polars DataFrame with `cols` float feature columns + 1 target."""
-    feature_exprs = [pds.random(0.0, 1.0).alias(f"x{i}") for i in range(cols)]
-    df = pds.frame(size=rows).select(*feature_exprs)
+    rng = np.random.default_rng(42)
+    df = pl.DataFrame({f"x{i}": rng.uniform(size=rows) for i in range(cols)})
     # target = sum of features + tiny noise
     y = df.select(
-        (pl.sum_horizontal([pl.col(f"x{i}") for i in range(cols)]) + pds.random() * 1e-4).alias("y")
+        (
+            pl.sum_horizontal([pl.col(f"x{i}") for i in range(cols)])
+            + pl.lit(rng.uniform(size=rows)) * 1e-4
+        ).alias("y")
     ).get_column("y")
     return df.with_columns(y)
 
@@ -101,6 +106,7 @@ def _median_us(times_ns: List[float]) -> float:
 # Benchmark 1 — series_to_slice proxy (flat lin_reg)
 # ---------------------------------------------------------------------------
 
+
 def bench_series_to_slice(rows: int, cols: int) -> Tuple[float, int]:
     """
     Proxy for the series_to_slice hot path.
@@ -126,6 +132,7 @@ def bench_series_to_slice(rows: int, cols: int) -> Tuple[float, int]:
 # ---------------------------------------------------------------------------
 # Benchmark 2 — predict matmul proxy
 # ---------------------------------------------------------------------------
+
 
 def bench_predict(rows: int, cols: int) -> Tuple[float, int]:
     """
@@ -157,6 +164,7 @@ def bench_predict(rows: int, cols: int) -> Tuple[float, int]:
 # ---------------------------------------------------------------------------
 # Formatting
 # ---------------------------------------------------------------------------
+
 
 def _md_table(
     header: List[str],

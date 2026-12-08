@@ -5,7 +5,7 @@ use super::LinalgErrors;
 use crate::utils::parallelism::PARALLEL_MATMUL_THRESHOLD;
 use faer::{Mat, MatRef, Par};
 use faer_traits::RealField;
-use num::Float;
+use num_traits::Float;
 
 #[derive(Clone, Copy, Default)]
 pub enum LRSolverMethods {

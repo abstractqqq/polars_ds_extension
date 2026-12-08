@@ -6,7 +6,7 @@ use crate::linear::{
 use crate::utils::parallelism::PARALLEL_MATMUL_THRESHOLD;
 use faer::{linalg::solvers::Solve, mat::Mat, prelude::*, unzip, zip, Side};
 use faer_traits::RealField;
-use num::Float;
+use num_traits::Float;
 
 /// A struct that handles regular linear regression and Ridge regression.
 pub struct LR<T: RealField + Float> {

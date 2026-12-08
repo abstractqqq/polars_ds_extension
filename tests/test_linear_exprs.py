@@ -5,70 +5,24 @@ import pytest
 from polars.testing import assert_frame_equal, assert_series_equal
 import polars_ds.config as _pds_cfg
 
-
-@pytest.mark.parametrize(
-    "bias, n",
-    [
-        (True, 5),
-        (True, 10),
-        (False, 5),
-        (False, 10),
-    ],
-)
-def test_logistic_reg_against_sklearn(bias: bool, n: int):
-    from sklearn.datasets import make_classification
-    from sklearn.linear_model import LogisticRegression
-
-    # Due to differences in many optimization parameters, we will use a large test set,
-    # and accept some small differences in the output
-    # Sklearn defaults to a l2 regularized logistic regression, but there is no way to set l2 regularization
-    # factor... So won't test l2.
-    X, y = make_classification(
-        n_samples=10_000,
-        n_features=n,
-        n_redundant=0,
-        n_informative=n - 1,
-        random_state=1,
-        n_clusters_per_class=1,
-    )
-
-    clf = LogisticRegression(
-        random_state=0, penalty=None, tol=1e-6, max_iter=400, fit_intercept=bias
-    ).fit(X, y)
-
-    variables = [f"x_{i}" for i in range(n)]
-    df = pl.from_numpy(X, schema=variables).with_columns(y=y)
-    coeffs = df.select(
-        pds.logistic_reg(*variables, target="y", add_bias=bias, max_iter=400, tol=1e-6)
-    ).item(0, 0)
-    coeffs = coeffs.to_numpy()
-    test_tol = 1e-5
-    if bias:
-        assert np.all((coeffs[:-1] - clf.coef_) < test_tol)
-        assert abs(coeffs[-1] - clf.intercept_) < test_tol
-    else:
-        assert np.all((coeffs - clf.coef_) < test_tol)
-
-    y_pred_sklearn = clf.predict_proba(X)[:, 1]
-    pred = df.select(
-        pds.logistic_reg(
-            *variables, target="y", add_bias=bias, max_iter=200, tol=1e-6, return_pred=True
-        ).alias("pred")
-    )["pred"]
-    assert np.all((pred.to_numpy() - y_pred_sklearn) < test_tol)
+_rng = np.random.default_rng(42)
 
 
 def test_lin_reg_against_sklearn():
     # Random data + noise
+    size = 5_000
     df = (
-        pds.frame(size=5_000)
+        pl.DataFrame({"row_num": range(size)})
         .select(
-            pds.random(0.0, 1.0).alias("x1"),
-            pds.random(0.0, 1.0).alias("x2"),
-            pds.random(0.0, 1.0).alias("x3"),
+            pl.lit(_rng.uniform(0.0, 1.0, size)).alias("x1"),
+            pl.lit(_rng.uniform(0.0, 1.0, size)).alias("x2"),
+            pl.lit(_rng.uniform(0.0, 1.0, size)).alias("x3"),
         )
         .with_columns(
-            y=pl.col("x1") * 0.5 + pl.col("x2") * 0.1 - pl.col("x3") * 0.15 + pds.random() * 0.0001
+            y=pl.col("x1") * 0.5
+            + pl.col("x2") * 0.1
+            - pl.col("x3") * 0.15
+            + pl.lit(_rng.uniform(size=size)) * 0.0001
         )
     )
 
@@ -125,18 +79,18 @@ def test_rolling_ridge():
     # Test on multiple window sizes
     size = 500
     df = (
-        pds.frame(size=size)
+        pl.DataFrame({"row_num": range(size)})
         .select(
-            pds.random(0.0, 1.0).alias("x1"),
-            pds.random(0.0, 1.0).alias("x2"),
-            pds.random(0.0, 1.0).alias("x3"),
+            pl.lit(_rng.uniform(0.0, 1.0, size)).alias("x1"),
+            pl.lit(_rng.uniform(0.0, 1.0, size)).alias("x2"),
+            pl.lit(_rng.uniform(0.0, 1.0, size)).alias("x3"),
             pl.Series(name="id", values=list(range(size))),
         )
         .with_columns(
             y=pl.col("x1") * 0.5
             + pl.col("x2") * 0.25
             - pl.col("x3") * 0.15
-            + pds.random() * 0.0001,
+            + pl.lit(_rng.uniform(size=size)) * 0.0001,
         )
     )
 
@@ -167,15 +121,16 @@ def test_rolling_ridge():
 
 
 def test_hc_lin_reg_report():
+    size = 1000
     import statsmodels.api as sm
 
     df = (
-        pds.frame(size=1000)
+        pl.DataFrame({"row_num": range(size)})
         .select(
-            pds.random(0.0, 1.0).alias("x1"),
-            pds.random(0.0, 1.0).alias("x2"),
-            pds.random(0.0, 1.0).alias("x3"),
-            pds.random(0.0, 1.0).round().cast(pl.UInt8).alias("binary"),
+            pl.lit(_rng.uniform(0.0, 1.0, size)).alias("x1"),
+            pl.lit(_rng.uniform(0.0, 1.0, size)).alias("x2"),
+            pl.lit(_rng.uniform(0.0, 1.0, size)).alias("x3"),
+            pl.lit(_rng.uniform(0.0, 1.0, size)).round().cast(pl.UInt8).alias("binary"),
         )
         .with_columns(target=pl.col("x1") * 0.15 + pl.col("x2") * 0.3 + 0.1)
     )
@@ -208,18 +163,18 @@ def test_f32_lin_reg():
 
     size = 500
     df = (
-        pds.frame(size=size)
+        pl.DataFrame({"row_num": range(size)})
         .select(
-            pds.random(0.0, 1.0).alias("x1"),
-            pds.random(0.0, 1.0).alias("x2"),
-            pds.random(0.0, 1.0).alias("x3"),
+            pl.lit(_rng.uniform(0.0, 1.0, size)).alias("x1"),
+            pl.lit(_rng.uniform(0.0, 1.0, size)).alias("x2"),
+            pl.lit(_rng.uniform(0.0, 1.0, size)).alias("x3"),
             pl.Series(name="id", values=list(range(size))),
         )
         .with_columns(
             y=pl.col("x1") * 0.5
             + pl.col("x2") * 0.25
             - pl.col("x3") * 0.15
-            + pds.random() * 0.0001,
+            + pl.lit(_rng.uniform(size=size)) * 0.0001,
             y2=pl.col("x1") + pl.col("x2") * 0.3 - pl.col("x3") * 0.1,
         )
     )
@@ -311,23 +266,24 @@ def test_f32_lin_reg():
 
 
 def test_f32_lin_reg_against_sklearn():
+    size = 5_000
     """f32 path (LIN_REG_EXPR_F64=False) produces coefficients close to sklearn OLS."""
     from sklearn import linear_model
 
     pds.config.LIN_REG_EXPR_F64 = False
     try:
         df = (
-            pds.frame(size=5_000)
+            pl.DataFrame({"row_num": range(size)})
             .select(
-                pds.random(0.0, 1.0).alias("x1"),
-                pds.random(0.0, 1.0).alias("x2"),
-                pds.random(0.0, 1.0).alias("x3"),
+                pl.lit(_rng.uniform(0.0, 1.0, size)).alias("x1"),
+                pl.lit(_rng.uniform(0.0, 1.0, size)).alias("x2"),
+                pl.lit(_rng.uniform(0.0, 1.0, size)).alias("x3"),
             )
             .with_columns(
                 y=pl.col("x1") * 0.5
                 + pl.col("x2") * 0.1
                 - pl.col("x3") * 0.15
-                + pds.random() * 0.0001
+                + pl.lit(_rng.uniform(size=size)) * 0.0001
             )
         )
 
@@ -479,11 +435,11 @@ def test_lin_reg_with_rcond():
 
     size = 5000
     df = (
-        pds.frame(size=size)
+        pl.DataFrame({"row_num": range(size)})
         .select(
-            pds.random(0.0, 1.0).alias("x1"),
-            pds.random(0.0, 1.0).alias("x2"),
-            pds.random(0.0, 1.0).alias("x3"),
+            pl.lit(_rng.uniform(0.0, 1.0, size)).alias("x1"),
+            pl.lit(_rng.uniform(0.0, 1.0, size)).alias("x2"),
+            pl.lit(_rng.uniform(0.0, 1.0, size)).alias("x3"),
         )
         .with_row_index()
         .with_columns(
@@ -544,17 +500,21 @@ def test_lin_reg_with_rcond_truncates_singular_value():
 def test_lasso_regression():
     # These tests have bigger precision tolerance because of different stopping criterions
 
+    size = 5_000
     from sklearn import linear_model
 
     df = (
-        pds.frame(size=5_000)
+        pl.DataFrame({"row_num": range(size)})
         .select(
-            pds.random(0.0, 1.0).alias("x1"),
-            pds.random(0.0, 1.0).alias("x2"),
-            pds.random(0.0, 1.0).alias("x3"),
+            pl.lit(_rng.uniform(0.0, 1.0, size)).alias("x1"),
+            pl.lit(_rng.uniform(0.0, 1.0, size)).alias("x2"),
+            pl.lit(_rng.uniform(0.0, 1.0, size)).alias("x3"),
         )
         .with_columns(
-            y=pl.col("x1") * 0.5 + pl.col("x2") * 0.25 - pl.col("x3") * 0.15 + pds.random() * 0.0001
+            y=pl.col("x1") * 0.5
+            + pl.col("x2") * 0.25
+            - pl.col("x3") * 0.15
+            + pl.lit(_rng.uniform(size=size)) * 0.0001
         )
     )
 
@@ -593,20 +553,21 @@ def test_lasso_regression():
 
 def test_positive_lin_reg():
     #
+    size = 5_000
     from sklearn.linear_model import LinearRegression, ElasticNet
 
     df = (
-        pds.frame(size=5_000)
+        pl.DataFrame({"row_num": range(size)})
         .select(
-            pds.random(0.0, 1.0).alias("x1"),
-            pds.random(0.0, 1.0).alias("x2"),
-            pds.random(0.0, 1.0).alias("x3"),
+            pl.lit(_rng.uniform(0.0, 1.0, size)).alias("x1"),
+            pl.lit(_rng.uniform(0.0, 1.0, size)).alias("x2"),
+            pl.lit(_rng.uniform(0.0, 1.0, size)).alias("x3"),
         )
         .with_columns(
             y=pl.col("x1") * 0.5
             + pl.col("x2") * 0.25
             + pl.col("x3") * -0.15
-            + pds.random() * 0.0001
+            + pl.lit(_rng.uniform(size=size)) * 0.0001
         )
     )
 
@@ -664,17 +625,21 @@ def test_positive_lin_reg():
 def test_elastic_net_regression():
     # These tests have bigger precision tolerance because of different stopping criterions
 
+    size = 5_000
     from sklearn import linear_model
 
     df = (
-        pds.frame(size=5_000)
+        pl.DataFrame({"row_num": range(size)})
         .select(
-            pds.random(0.0, 1.0).alias("x1"),
-            pds.random(0.0, 1.0).alias("x2"),
-            pds.random(0.0, 1.0).alias("x3"),
+            pl.lit(_rng.uniform(0.0, 1.0, size)).alias("x1"),
+            pl.lit(_rng.uniform(0.0, 1.0, size)).alias("x2"),
+            pl.lit(_rng.uniform(0.0, 1.0, size)).alias("x3"),
         )
         .with_columns(
-            y=pl.col("x1") * 0.5 + pl.col("x2") * 0.25 - pl.col("x3") * 0.15 + pds.random() * 0.0001
+            y=pl.col("x1") * 0.5
+            + pl.col("x2") * 0.25
+            - pl.col("x3") * 0.15
+            + pl.lit(_rng.uniform(size=size)) * 0.0001
         )
     )
 
@@ -706,17 +671,17 @@ def test_recursive_lin_reg():
     # Test against the lstsq method with a fit whenver a new row is in the data
     size = 1_000
     df = (
-        pds.frame(size=size)
+        pl.DataFrame({"row_num": range(size)})
         .select(
-            pds.random(0.0, 1.0).alias("x1"),
-            pds.random(0.0, 1.0).alias("x2"),
-            pds.random(0.0, 1.0).alias("x3"),
+            pl.lit(_rng.uniform(0.0, 1.0, size)).alias("x1"),
+            pl.lit(_rng.uniform(0.0, 1.0, size)).alias("x2"),
+            pl.lit(_rng.uniform(0.0, 1.0, size)).alias("x3"),
         )
         .with_columns(
             y=pl.col("x1") * 0.5
             + pl.col("x2") * 0.25
             - pl.col("x3") * 0.15
-            + pds.random() * 0.0001,
+            + pl.lit(_rng.uniform(size=size)) * 0.0001,
         )
     )
 
@@ -753,17 +718,17 @@ def test_recursive_ridge():
     # Test against the lstsq method with a fit whenver a new row is in the data
     size = 1_000
     df = (
-        pds.frame(size=size)
+        pl.DataFrame({"row_num": range(size)})
         .select(
-            pds.random(0.0, 1.0).alias("x1"),
-            pds.random(0.0, 1.0).alias("x2"),
-            pds.random(0.0, 1.0).alias("x3"),
+            pl.lit(_rng.uniform(0.0, 1.0, size)).alias("x1"),
+            pl.lit(_rng.uniform(0.0, 1.0, size)).alias("x2"),
+            pl.lit(_rng.uniform(0.0, 1.0, size)).alias("x3"),
         )
         .with_columns(
             y=pl.col("x1") * 0.5
             + pl.col("x2") * 0.25
             - pl.col("x3") * 0.15
-            + pds.random() * 0.0001,
+            + pl.lit(_rng.uniform(size=size)) * 0.0001,
         )
     )
 
@@ -803,18 +768,18 @@ def test_rolling_lin_reg():
     # Test on multiple window sizes
     size = 500
     df = (
-        pds.frame(size=size)
+        pl.DataFrame({"row_num": range(size)})
         .select(
-            pds.random(0.0, 1.0).alias("x1"),
-            pds.random(0.0, 1.0).alias("x2"),
-            pds.random(0.0, 1.0).alias("x3"),
+            pl.lit(_rng.uniform(0.0, 1.0, size)).alias("x1"),
+            pl.lit(_rng.uniform(0.0, 1.0, size)).alias("x2"),
+            pl.lit(_rng.uniform(0.0, 1.0, size)).alias("x3"),
             pl.Series(name="id", values=list(range(size))),
         )
         .with_columns(
             y=pl.col("x1") * 0.5
             + pl.col("x2") * 0.25
             - pl.col("x3") * 0.15
-            + pds.random() * 0.0001,
+            + pl.lit(_rng.uniform(size=size)) * 0.0001,
         )
     )
 
@@ -846,22 +811,34 @@ def test_rolling_null_skips():
     size = 1000
     # Data with random nulls
     df = (
-        pds.frame(size=size)
+        pl.DataFrame({"row_num": range(size)})
         .select(
-            pds.random(0.0, 1.0).alias("x1"),
-            pds.random(0.0, 1.0).alias("x2"),
-            pds.random(0.0, 1.0).alias("x3"),
+            pl.lit(_rng.uniform(0.0, 1.0, size)).alias("x1"),
+            pl.lit(_rng.uniform(0.0, 1.0, size)).alias("x2"),
+            pl.lit(_rng.uniform(0.0, 1.0, size)).alias("x3"),
         )
         .with_columns(
-            pl.when(pds.random() < 0.15).then(None).otherwise(pl.col("x1")).alias("x1"),
-            pl.when(pds.random() < 0.15).then(None).otherwise(pl.col("x2")).alias("x2"),
-            pl.when(pds.random() < 0.15).then(None).otherwise(pl.col("x3")).alias("x3"),
+            pl.when(pl.lit(_rng.uniform(size=size)) < 0.15)
+            .then(None)
+            .otherwise(pl.col("x1"))
+            .alias("x1"),
+            pl.when(pl.lit(_rng.uniform(size=size)) < 0.15)
+            .then(None)
+            .otherwise(pl.col("x2"))
+            .alias("x2"),
+            pl.when(pl.lit(_rng.uniform(size=size)) < 0.15)
+            .then(None)
+            .otherwise(pl.col("x3"))
+            .alias("x3"),
         )
         .with_columns(
             null_ref=pl.any_horizontal(
                 pl.col("x1").is_null(), pl.col("x2").is_null(), pl.col("x3").is_null()
             ),
-            y=pl.col("x1") * 0.15 + pl.col("x2") * 0.3 - pl.col("x3") * 1.5 + pds.random() * 0.0001,
+            y=pl.col("x1") * 0.15
+            + pl.col("x2") * 0.3
+            - pl.col("x3") * 1.5
+            + pl.lit(_rng.uniform(size=size)) * 0.0001,
         )
     )
 
@@ -929,9 +906,9 @@ def test_lin_reg_many_small_groups_matches_per_group():
     expected = []
     for g in range(n_groups):
         sub = df.filter(pl.col("g") == g)
-        coef = sub.select(
-            pds.lin_reg("x1", "x2", target="y", add_bias=True).alias("coef")
-        ).row(0)[0]
+        coef = sub.select(pds.lin_reg("x1", "x2", target="y", add_bias=True).alias("coef")).row(0)[
+            0
+        ]
         expected.append(coef)
 
     got = grouped["coef"].to_list()
@@ -958,9 +935,9 @@ def test_lin_reg_with_bias_appended_column_equivalence():
         }
     )
 
-    with_flag = df.select(
-        pds.lin_reg("x1", "x2", target="y", add_bias=True).alias("coef")
-    ).row(0)[0]
+    with_flag = df.select(pds.lin_reg("x1", "x2", target="y", add_bias=True).alias("coef")).row(0)[
+        0
+    ]
     manual = df.select(
         pds.lin_reg("x1", "x2", "ones", target="y", add_bias=False).alias("coef")
     ).row(0)[0]
@@ -1010,9 +987,7 @@ def test_lin_reg_report_already_float64_cast_guard():
     # Independent NumPy reference for the Float64 path.
     X = np.column_stack([x1, x2, np.ones(n)])
     beta_ref, *_ = np.linalg.lstsq(X, y, rcond=None)
-    np.testing.assert_allclose(
-        rep_f64["beta"].to_list(), beta_ref, rtol=1e-10, atol=1e-12
-    )
+    np.testing.assert_allclose(rep_f64["beta"].to_list(), beta_ref, rtol=1e-10, atol=1e-12)
 
 
 def test_wls_report_multichunked_weights_dont_panic():
@@ -1073,30 +1048,20 @@ def test_lin_reg_multi_target_struct_output():
         }
     )
 
-    multi = df.select(
-        pds.lin_reg(
-            "x1", "x2", target=["y1", "y2"], add_bias=True
-        ).alias("coef")
-    )
+    multi = df.select(pds.lin_reg("x1", "x2", target=["y1", "y2"], add_bias=True).alias("coef"))
     s_multi = multi["coef"].to_list()[0]
 
     # Per-target single-target fits should match the corresponding field
     # of the multi-target struct output.
-    coef_y1 = df.select(
-        pds.lin_reg("x1", "x2", target="y1", add_bias=True).alias("c")
-    ).row(0)[0]
-    coef_y2 = df.select(
-        pds.lin_reg("x1", "x2", target="y2", add_bias=True).alias("c")
-    ).row(0)[0]
+    coef_y1 = df.select(pds.lin_reg("x1", "x2", target="y1", add_bias=True).alias("c")).row(0)[0]
+    coef_y2 = df.select(pds.lin_reg("x1", "x2", target="y2", add_bias=True).alias("c")).row(0)[0]
 
     # Field order in the struct must be preserved by
     # StructChunked::from_columns (mirrors the original DataFrame::new arg
     # order). Field names follow the existing positional convention
     # `target_0`, `target_1`, ...
     keys = list(s_multi.keys())
-    assert keys == ["target_0", "target_1"], (
-        f"unexpected struct field order: {keys}"
-    )
+    assert keys == ["target_0", "target_1"], f"unexpected struct field order: {keys}"
     np.testing.assert_allclose(s_multi["target_0"], coef_y1, rtol=1e-12, atol=1e-12)
     np.testing.assert_allclose(s_multi["target_1"], coef_y2, rtol=1e-12, atol=1e-12)
 
@@ -1117,9 +1082,7 @@ def test_lin_reg_single_big_fit_no_regression_path():
     true_beta = np.array([0.4, -0.2, 0.7, 0.0, -0.1, 0.3])
     y = X @ true_beta + 0.05 * rng.standard_normal(n)
 
-    df = pl.DataFrame(
-        {f"x{i}": X[:, i] for i in range(p)} | {"y": y}
-    )
+    df = pl.DataFrame({f"x{i}": X[:, i] for i in range(p)} | {"y": y})
     pds_coef = df.select(
         pds.lin_reg(*[f"x{i}" for i in range(p)], target="y", add_bias=True).alias("c")
     ).row(0)[0]
@@ -1145,9 +1108,7 @@ def test_lin_reg_null_skip_in_small_group():
     )
     out = (
         df.group_by("g", maintain_order=True)
-        .agg(
-            pds.lin_reg("x", target="y", add_bias=True, null_policy="skip").alias("c")
-        )
+        .agg(pds.lin_reg("x", target="y", add_bias=True, null_policy="skip").alias("c"))
         .sort("g")
     )
 
@@ -1155,9 +1116,7 @@ def test_lin_reg_null_skip_in_small_group():
     expected = []
     for g in [1, 2, 3]:
         sub = df.filter(pl.col("g") == g).drop_nulls()
-        coef = sub.select(
-            pds.lin_reg("x", target="y", add_bias=True).alias("c")
-        ).row(0)[0]
+        coef = sub.select(pds.lin_reg("x", target="y", add_bias=True).alias("c")).row(0)[0]
         expected.append(coef)
 
     for got, exp in zip(out["c"].to_list(), expected):
@@ -1222,9 +1181,7 @@ def test_singular_x_tol_well_conditioned_unchanged(lin_reg_dtype):
         }
     ).with_columns(y=pl.col("x1") - 0.5 * pl.col("x2") + 2.0 * pl.col("x3"))
 
-    coeffs = df.select(
-        pds.lin_reg("x1", "x2", "x3", target="y", add_bias=False).alias("c")
-    )["c"][0]
+    coeffs = df.select(pds.lin_reg("x1", "x2", "x3", target="y", add_bias=False).alias("c"))["c"][0]
     assert coeffs is not None
 
     X = df.select("x1", "x2", "x3").to_numpy()
@@ -1269,9 +1226,9 @@ def test_singular_x_tol_return_pred_nulls(lin_reg_dtype):
 def test_singular_x_tol_multi_target_nulls(lin_reg_dtype):
     # multi-target coeffs path: all target fields null on a gated design.
     df = _collinear_df(n=64).with_columns(y2=pl.col("y") * 0.5 + 1.0)
-    s = df.select(
-        pds.lin_reg("x1", "x2", target=["y", "y2"], add_bias=False).alias("c")
-    )["c"].to_list()[0]
+    s = df.select(pds.lin_reg("x1", "x2", target=["y", "y2"], add_bias=False).alias("c"))[
+        "c"
+    ].to_list()[0]
     assert s["target_0"] is None
     assert s["target_1"] is None
 
@@ -1314,15 +1271,11 @@ def test_singular_x_tol_per_solver(lin_reg_dtype, solver):
     # Gate works regardless of which factorization the solver uses.
     sing, xs = _scaled_singular_df()
     assert (
-        sing.select(
-            pds.lin_reg(*xs, target="y", add_bias=False, solver=solver).alias("c")
-        )["c"][0]
+        sing.select(pds.lin_reg(*xs, target="y", add_bias=False, solver=solver).alias("c"))["c"][0]
         is None
     )
     full, xs2 = _scaled_full_rank_df()
     assert (
-        full.select(
-            pds.lin_reg(*xs2, target="y", add_bias=False, solver=solver).alias("c")
-        )["c"][0]
+        full.select(pds.lin_reg(*xs2, target="y", add_bias=False, solver=solver).alias("c"))["c"][0]
         is not None
     )

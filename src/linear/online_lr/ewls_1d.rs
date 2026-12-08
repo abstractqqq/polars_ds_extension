@@ -1,7 +1,7 @@
 //! Stable finite-window, one-predictor EWLS with an intercept.
 
 use faer_traits::{math_utils::from_f64, RealField};
-use num::Float;
+use num_traits::Float;
 use std::ops::Range;
 
 const SW: usize = 0;

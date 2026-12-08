@@ -1,3 +1,4 @@
-faker
-polars
-plotnine
+-r ../tests/requirements-test.txt
+pytest-benchmark
+pandas
+pyarrow

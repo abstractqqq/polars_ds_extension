@@ -1,13 +1,9 @@
 #![allow(non_snake_case)]
 
-use num::Float;
+use num_traits::Float;
 use std::str::FromStr;
-pub mod glm;
-pub mod logistic;
 pub mod lr;
-pub mod mixed;
 pub mod online_lr;
-pub mod quantile;
 
 pub enum LinalgErrors {
     DimensionMismatch,
