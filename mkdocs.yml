@@ -6,7 +6,6 @@ use_directory_urls: false
 nav:
 - Home: index.md
 - Linear Regression as Polars Expr: expr_linear.md
-- Linear Models: linear_models.md
 
 theme:
   name: material

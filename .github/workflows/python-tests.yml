@@ -34,7 +34,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {os: ubuntu-24.04, python-version: "3.9", polars-version: "1.36.1"}
+          - {os: ubuntu-24.04, python-version: "3.11", polars-version: "1.36.1"}
           - {os: ubuntu-latest, python-version: "3.12", polars-version: "1.44.2"}
           - {os: ubuntu-latest, python-version: "3.12", polars-version: "2.0.0"}
           - {os: ubuntu-latest, python-version: "3.13", polars-version: "2.0.0"}

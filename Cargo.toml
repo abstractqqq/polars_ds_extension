@@ -8,7 +8,7 @@ name = "_polars_ds"
 crate-type = ["cdylib"]
 
 [dependencies]
-pyo3 = { version = "0.29", features = ["abi3-py39", "extension-module"] }
+pyo3 = { version = "0.29", features = ["abi3-py311", "extension-module"] }
 pyo3-polars = { version = "0.28", features = ["derive", "dtype-struct"] }
 polars = { version = "0.55.2", default-features = false, features = ["dtype-struct"] }
 faer = { git = "https://codeberg.org/sarah-quinones/faer", rev = "8377404e78", default-features = false, features = ["std", "linalg", "nightly", "rayon"] }

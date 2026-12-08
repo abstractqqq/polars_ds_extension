@@ -3,7 +3,7 @@
 This branch retains the regression API listed in `README.md`. It measures scope
 reduction with the existing release profile: optimization level 3, one codegen
 unit, fat LTO, and symbol stripping. It does not establish an absolute minimum:
-Float32, inference reports, persistent models, and parallel dense solvers are
+Float32, inference reports, and parallel dense solvers are
 still included. No size-oriented optimization profile or solver rewrite was used.
 
 ## Reproduce
@@ -13,14 +13,46 @@ From an activated virtual environment with Maturin installed:
 ```sh
 CARGO_BUILD_JOBS=2 maturin build --release --locked \
   --interpreter .venv/bin/python --out dist
-python scripts/measure_wheel.py dist/polars_ds-0.14.1-*.whl
+python scripts/measure_wheel.py dist/polars_ds-0.14.1-cp311-abi3-*.whl
 ```
 
 The measurement script reports exact compressed wheel size, total uncompressed
 payload, extension size, and SHA-256. Run it separately on each platform's wheel;
 results depend on compiler, target, system libraries, and build flags.
 
-## Local result
+## Current expression-only build
+
+Persistent Python models and their Rust bindings have been removed. The Python
+and wheel ABI baseline is now Python 3.11 (`abi3-py311`). NumPy is used only by
+tests; the package has no NumPy extra or runtime dependency. Serde remains for the
+current plugin keyword protocol; see `SERDE.md` for the source trace.
+
+| Artifact | Bytes | MiB |
+| --- | ---: | ---: |
+| Native extension, uncompressed | 17,938,232 | 17.11 |
+| Complete wheel, compressed | 5,832,225 | 5.56 |
+| Complete wheel payload, uncompressed | 18,349,540 | 17.50 |
+
+Wheel: `polars_ds-0.14.1-cp311-abi3-manylinux_2_39_x86_64.whl`.
+
+SHA-256: `ba3c1075a553a25ba5dca712cd1ba09dc25605e9705ff96a88429b574f97eab7`.
+
+Built and tested with Python 3.12.12 and Polars 2.0.0 on the same Linux host
+and pinned Rust toolchain as the earlier measurement. This combined model-removal
+and ABI change reduces the extension by 151,960 bytes (148.4 KiB) and the wheel by
+72,279 bytes (70.6 KiB) relative to the earlier branch build. The glibc baseline
+remains 2.39; this is still not a Lambda-validated wheel.
+
+Validation: 523 retained expression tests passed against the installed wheel,
+and all 523 passed through the lazy-execution harness. A separate environment
+containing only this wheel and Polars ran a regression without NumPy installed.
+Wheel contents and metadata confirm no Python model module, native model
+classes, optional extras, or NumPy dependency. All six Rust rcond validation
+tests passed. Documentation, pre-commit, Rust
+formatting, and whitespace checks passed.
+
+
+## Earlier build with persistent models (reference)
 
 | Artifact | Bytes | MiB |
 | --- | ---: | ---: |
@@ -44,7 +76,8 @@ toolchain), and Python Polars 2.0.0. The locally built wheel is tagged
 ## What the numbers exclude
 
 These sizes cover PDS alone, including the bundled native extension. Python
-Polars and optional NumPy are separate installations. In this measurement
+Polars is installed separately. NumPy was optional in the earlier build and is
+not a dependency of the current expression-only package. In the earlier measurement
 environment the Polars Python directory occupied 8,062,829 bytes and its native
 runtime directory occupied 186,872,639 bytes (about 186 MiB combined, including
 local bytecode). These are installed-directory measurements, not wheel sizes.
@@ -56,7 +89,7 @@ do not deploy this host's wheel merely because it is Linux. Use the target's
 wheel to measure the complete installed deployment, including Polars. This
 experiment does not change whole-column regression into a bounded-memory solver.
 
-## Validation
+## Earlier validation
 
 The built wheel was installed into a separate directory, with its import path
 and native extension path verified before running the retained tests. The Python

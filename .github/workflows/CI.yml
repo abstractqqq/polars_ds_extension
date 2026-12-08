@@ -19,11 +19,10 @@ defaults:
     shell: bash
 
 env:
-  PYTHON_VERSION: '3.9'
+  PYTHON_VERSION: '3.11'
 
 jobs:
   create-sdist:
-    # setup-python provides Python 3.9 on 24.04, but not Ubuntu 26.04.
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
@@ -55,7 +54,6 @@ jobs:
           pip install typing_extensions
           pip install --force-reinstall --verbose dist/*.tar.gz
           python -c 'import polars_ds as pds'
-          python -c 'from polars_ds import linear_models'
 
       - name: Upload sdist
         uses: actions/upload-artifact@v4
@@ -167,7 +165,6 @@ jobs:
           pip install typing_extensions
           pip install -r requirements.txt
           python -c 'import polars_ds'
-          python -c 'from polars_ds import linear_models'
 
       - name: Upload wheel
         uses: actions/upload-artifact@v4

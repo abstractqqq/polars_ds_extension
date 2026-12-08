@@ -1,7 +1,7 @@
 # Polars DS: linear regression only
 
 This experimental `v0.14.1-lin-reg-only` branch measures the footprint of a
-regression-only build. It is deliberately incompatible with the full package.
+expression-only build for Python 3.11 and newer. It is deliberately incompatible with the full package.
 The distribution name (`polars_ds`), import name, and version (`0.14.1`) are
 unchanged; install its wheel in a separate environment. This branch is not a
 separate published PyPI release.
@@ -14,10 +14,9 @@ Retained functionality:
 - `recursive_lin_reg`, `rolling_lin_reg`, and `rolling_lin_reg_1d`.
 - Float64 and Float32 expression backends, controlled by
   `polars_ds.config.LIN_REG_EXPR_F64`.
-- Optional NumPy model classes `LR`, `ElasticNet`, and `OnlineLR` from
-  `polars_ds.linear_models` (`models` extra).
 
-Removed functionality includes logistic, quantile, generalized and mixed models,
+Removed functionality includes persistent Python regression models (`LR`,
+`ElasticNet`, and `OnlineLR`), logistic, quantile, generalized and mixed models,
 preprocessing pipelines, compatibility adapters, statistics unrelated to regression
 reports, metrics, random generation, string operations, nearest neighbors,
 splines, FFT, and expression expansion. Use NumPy to generate test data.
@@ -41,7 +40,7 @@ predictions = frame.lazy().select(
 Use the pinned toolchain in `rust-toolchain.toml`. In a POSIX shell:
 
 ```sh
-python3 -m venv .venv
+python3.11 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt -r tests/requirements-test.txt
 maturin develop --release --locked
@@ -53,7 +52,7 @@ maturin build --release --locked --out dist
 ```
 
 See `AGENTS.md` and `CONTRIBUTING.md` for contribution requirements. API references
-are in `docs/expr_linear.md` and `docs/linear_models.md`.
+are in `docs/expr_linear.md`.
 
 ## Size experiment
 
@@ -67,9 +66,12 @@ with sparse algebra disabled. Regression reports retain the internal Student-t,
 beta, gamma, and normal distribution helpers and their original license notices.
 
 The extension and wheel sizes exclude the separately installed Python Polars
-runtime and optional NumPy. Measure those dependencies too when evaluating a
-complete deployment. The resulting wheel must match the deployment's OS and CPU
+runtime. NumPy is used by tests, not required by this package. Measure the full
+set of dependencies when evaluating a complete deployment. The resulting wheel must match the deployment's OS and CPU
 architecture; a local Linux wheel alone does not establish Lambda compatibility.
+
+The Python stable ABI baseline is `abi3-py311`; wheel tags start with
+`cp311-abi3`. See `SERDE.md` for the plugin argument decoder investigation.
 
 ## License and credits
 

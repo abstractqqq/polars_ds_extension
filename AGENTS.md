@@ -5,12 +5,13 @@
 This branch is an intentionally reduced linear-regression-only experiment.
 Read `README.md`, `BINARY_SIZE.md`, and `CONTRIBUTING.md` before changing it.
 Do not restore unrelated APIs or dependencies. Preserve Float32 and Float64,
-weighted and regularized fits, inference, rolling/recursive fits, and the optional
-`LR`, `ElasticNet`, and `OnlineLR` model classes.
+weighted and regularized fits, inference, and rolling/recursive expressions.
+Persistent Python models are removed. The stable ABI baseline is `abi3-py311`,
+and Python metadata and CI must require Python 3.11 or newer.
 
 Python expression wrappers live in `python/polars_ds/exprs/expr_linear.py`.
 Rust plugins live in `src/num_ext/`; solvers live in `src/linear/`.
-`src/pymodels/` implements persistent models. `src/stats_utils/` supports
+`src/stats_utils/` supports
 regression inference. Keep its third-party license notices.
 
 ## Usage
@@ -28,8 +29,8 @@ result = df.select(pds.lin_reg("x", target="y", add_bias=True))
 assert abs(result.item()[0] - 2.0) < 1e-10
 ```
 
-NumPy is optional and required only by `polars_ds.linear_models`; install the
-`models` extra when using those classes. Removed modules are unavailable.
+NumPy is a test dependency only. There are no model classes or optional extras.
+Read `SERDE.md` before changing plugin argument serialization.
 
 ## Conduct and contribution requirements
 
@@ -67,7 +68,7 @@ Apply these rules together with `CONTRIBUTING.md`:
    Lazy or streaming execution does not imply bounded-memory regression.
 6. For dependency or build-profile changes, build a wheel, install it in isolation,
    test the wheel, and update `BINARY_SIZE.md` with commands, byte counts, and
-   measurement limitations. Do not count optional NumPy as a core dependency.
+   measurement limitations. Do not count test-only NumPy as a core dependency.
 7. Keep project versions synchronized in `pyproject.toml`, `Cargo.toml`, the
    `polars_ds` entry in `Cargo.lock`, and the `polars-ds` entry in `uv.lock`.
    Preserve unrelated dependency pins. Installed `__version__` comes from metadata.
