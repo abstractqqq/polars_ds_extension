@@ -22,30 +22,31 @@ fn get_target_encode_frame(
     target_mean: f64,
     min_samples_leaf: f64,
     smoothing: f64,
-) -> PolarsResult<LazyFrame> {
+) -> PolarsResult<DataFrame> {
     let df = df!(
         "value" => discrete_col.cast(&DataType::String)?,
         "target" => target
     )?;
 
-    Ok(df
-        .lazy()
-        .drop_nulls(None)
-        .group_by([col("value")])
-        .agg([len().alias("cnt"), col("target").mean().alias("cond_p")])
-        .with_column(
-            (lit(1f64)
-                / (lit(1f64)
-                    + ((-(col("cnt").cast(DataType::Float64) - lit(min_samples_leaf))
-                        / lit(smoothing))
-                    .exp())))
-            .alias("alpha"),
-        )
-        .select([
-            col("value"),
-            (col("alpha") * col("cond_p") + (lit(1f64) - col("alpha")) * lit(target_mean))
-                .alias("to"),
-        ]))
+    let df = df.drop_nulls::<String>(None)?;
+    let groups = df.group_by(["value"])?.select(["target"]);
+    let sizes: Vec<usize> = groups.get_groups().iter().map(|g| g.len()).collect();
+    let aggregated = groups.mean()?;
+    let values = aggregated.column("value")?.clone();
+    let means = aggregated.column("target_mean")?.cast(&DataType::Float64)?;
+    let encoded: Vec<Option<f64>> = means
+        .f64()?
+        .iter()
+        .zip(&sizes)
+        .map(|(p, n)| {
+            let alpha = 1.0 / (1.0 + (-(*n as f64 - min_samples_leaf) / smoothing).exp());
+            p.map(|p| alpha * p + (1.0 - alpha) * target_mean)
+        })
+        .collect();
+    DataFrame::new(
+        sizes.len(),
+        vec![values, Series::new("to".into(), encoded).into_column()],
+    )
 }
 
 #[polars_expr(output_type_func=target_encode_output)]
@@ -64,8 +65,7 @@ fn pl_target_encode(inputs: &[Series], kwargs: TargetEncodeKwargs) -> PolarsResu
         target_mean,
         min_samples_leaf,
         smoothing,
-    )?
-    .collect()?;
+    )?;
 
     Ok(encoding_frame
         .into_struct("target_encoded".into())

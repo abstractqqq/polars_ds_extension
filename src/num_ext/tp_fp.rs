@@ -27,7 +27,7 @@ fn tp_fp_frame(
     actual: &Series,
     positive_count: u32,
     as_ratio: bool,
-) -> PolarsResult<LazyFrame> {
+) -> PolarsResult<DataFrame> {
     // Checking for data quality issues
     if (actual.len() != predicted.len())
         || actual.is_empty()
@@ -47,43 +47,44 @@ fn tp_fp_frame(
     let df = df!(
         "threshold" => predicted,
         "actual" => actual
-    )?;
+    )?
+    .sort(["threshold"], Default::default())?;
 
-    let temp = df
-        .lazy()
-        .group_by([col("threshold")])
-        .agg([
-            len().alias("cnt"),
-            col("actual").sum().alias("pos_cnt_at_threshold"),
-        ])
-        .sort(["threshold"], Default::default())
-        .with_columns([
-            col("cnt").cum_sum(true).alias("predicted_positive"),
-            col("pos_cnt_at_threshold").cum_sum(true).alias("tp"),
-        ])
-        .select([
-            col("threshold").append(lit(f64::INFINITY), true),
-            col("tp").append(lit(0), true),
-            (col("predicted_positive") - col("tp"))
-                .append(lit(0), true)
-                .alias("fp"),
-            (col("tp").cast(DataType::Float64) / col("predicted_positive").cast(DataType::Float64))
-                .append(lit(0f64), true)
-                .alias("precision"),
-        ]); // pad the values with a inf threshold, 0 fp, 0 tp at the end
-            // col("cnt"),
-            // col("predicted_positive")
-            // col("pos_cnt_at_threshold"),
+    let groups = df.group_by_stable(["threshold"])?.select(["actual"]);
+    let counts: Vec<u32> = groups.get_groups().iter().map(|g| g.len() as u32).collect();
+    let mut grouped = groups.sum()?;
+    grouped.rename("actual_sum", "pos".into())?;
+    grouped.with_column(Series::new("cnt".into(), counts).into_column())?;
+    let counts = grouped.column("cnt")?.u32()?;
+    let positives = grouped.column("pos")?.u32()?;
+    let mut tp = vec![0u32; grouped.height() + 1];
+    let mut fp = vec![0u32; grouped.height() + 1];
+    let mut precision = vec![0.0; grouped.height() + 1];
+    let mut total = 0;
+    let mut positive = 0;
+    for i in (0..grouped.height()).rev() {
+        total += counts.get(i).expect("non-null group count");
+        positive += positives.get(i).unwrap_or(0);
+        tp[i] = positive;
+        fp[i] = total - positive;
+        precision[i] = positive as f64 / total as f64;
+    }
+    let mut thresholds = grouped
+        .column("threshold")?
+        .cast(&DataType::Float64)?
+        .as_materialized_series()
+        .clone();
+    thresholds.append(&Series::new("threshold".into(), [f64::INFINITY]))?;
     if as_ratio {
-        let negative_count = n - positive_count;
-        Ok(temp.select([
-            col("threshold"),
-            (col("tp").cast(DataType::Float64) / lit(positive_count as f64)).alias("tpr"),
-            (col("fp").cast(DataType::Float64) / lit(negative_count as f64)).alias("fpr"),
-            col("precision"),
-        ]))
+        let negatives = n - positive_count;
+        let tpr: Vec<f64> = tp
+            .iter()
+            .map(|v| *v as f64 / positive_count as f64)
+            .collect();
+        let fpr: Vec<f64> = fp.iter().map(|v| *v as f64 / negatives as f64).collect();
+        df!("threshold" => thresholds, "tpr" => tpr, "fpr" => fpr, "precision" => precision)
     } else {
-        Ok(temp)
+        df!("threshold" => thresholds, "tp" => tp, "fp" => fp, "precision" => precision)
     }
 }
 
@@ -103,7 +104,7 @@ fn pl_combo_b(inputs: &[Series]) -> PolarsResult<Series> {
         return Ok(StructChunked::from_series("metrics".into(), 1, fields.iter())?.into_series());
     }
 
-    let mut frame = tp_fp_frame(predicted, actual, positive_count, true)?.collect()?;
+    let mut frame = tp_fp_frame(predicted, actual, positive_count, true)?;
     frame.rechunk_mut();
 
     let tpr = frame.drop_in_place("tpr").unwrap();
@@ -176,9 +177,11 @@ fn pl_tpr_fpr(inputs: &[Series]) -> PolarsResult<Series> {
         )?;
         Ok(ca.into_series())
     } else {
-        let frame = tp_fp_frame(predicted, actual, positive_cnt, true)?
-            .select([col("threshold"), col("tpr"), col("fpr")])
-            .collect()?;
+        let frame = tp_fp_frame(predicted, actual, positive_cnt, true)?.select([
+            "threshold",
+            "tpr",
+            "fpr",
+        ])?;
 
         let ca = frame.into_struct("tpr_fpr".into());
         Ok(ca.into_series())
@@ -228,9 +231,7 @@ fn pl_roc_auc(inputs: &[Series]) -> PolarsResult<Series> {
         return Ok(Series::from_iter([f64::NAN]));
     }
 
-    let mut frame = tp_fp_frame(predicted, actual, positive_cnt, true)?
-        .select([col("tpr"), col("fpr")])
-        .collect()?;
+    let mut frame = tp_fp_frame(predicted, actual, positive_cnt, true)?.select(["tpr", "fpr"])?;
     frame.rechunk_mut();
 
     let tpr = frame.drop_in_place("tpr").unwrap();
@@ -314,89 +315,79 @@ fn pl_binary_confusion_matrix(inputs: &[Series]) -> PolarsResult<Series> {
     // 0 is tn, 1 is fp, 2 is fn, 3 is tp
     let combined_series = inputs[0].u32()?;
     let confusion = binary_confusion_matrix(combined_series);
-    let tn = Float64Chunked::from_vec("tn".into(), vec![confusion[0] as f64]);
-    let tn = Column::Series(tn.into_series().into());
-    let n = tn.len();
-
-    let fp = Float64Chunked::from_vec("fp".into(), vec![confusion[1] as f64]);
-    let fp = Column::Series(fp.into_series().into());
-
-    let fn_ = Float64Chunked::from_vec("fn".into(), vec![confusion[2] as f64]);
-    let fn_ = Column::Series(fn_.into_series().into());
-
-    let tp = Float64Chunked::from_vec("tp".into(), vec![confusion[3] as f64]);
-    let tp = Column::Series(tp.into_series().into());
-    // All series have length 1 and no duplicate names
-
-    let df = DataFrame::new(n, vec![tn, fp, fn_, tp])?;
-
-    let result = df
-        .lazy()
-        .with_columns([
-            (col("tp") + col("fn")).alias("p"),
-            (col("fp") + col("tn")).alias("n"),
-        ])
-        .with_columns([
-            (col("tp") / col("p")).alias("tpr"),
-            (col("fp") / col("n")).alias("fpr"),
-            (col("tp") / (col("tp") + col("fp"))).alias("precision"),
-            (col("fn") / (col("fn") + col("tn"))).alias("false_omission_rate"),
-            (col("p") / (col("p") + col("n"))).alias("prevalence"),
-            (col("tp") / (col("tp") + col("fn") + col("fp"))).alias("threat_score"),
-        ])
-        .with_columns([
-            (lit(1) - col("tpr")).alias("fnr"),
-            (lit(1) - col("fpr")).alias("tnr"),
-            (lit(1) - col("false_omission_rate")).alias("npv"),
-            (lit(1) - col("precision")).alias("fdr"),
-        ])
-        .with_columns([
-            (col("tpr") / col("fpr")).alias("plr"),
-            (col("fnr") / col("tnr")).alias("nlr"),
-            (col("tpr") + col("tnr") - lit(1.0)).alias("informedness"),
-            (col("precision") - col("false_omission_rate")).alias("markedness"),
-            (((col("tpr") * col("fpr")).sqrt() - col("fpr")) / (col("tpr") - col("fpr")))
-                .alias("prevalence_threshold"),
-            ((col("tpr") + col("tnr")) / lit(2.0)).alias("balanced_accuracy"),
-            ((lit(2) * col("precision") * col("tpr")) / (col("precision") + col("tpr")))
-                .alias("f1"),
-            ((col("precision") * col("tpr")).sqrt()).alias("folkes_mallows_index"),
-            ((col("tpr") * col("tnr") * col("precision") * col("npv")).sqrt()
-                - (col("fnr") * col("fpr") * col("false_omission_rate") * col("fdr")).sqrt())
-            .alias("mcc"),
-            ((col("tp") + col("tn")) / (col("p") + col("n"))).alias("acc"),
-        ])
-        .with_columns([(col("plr") / col("nlr")).alias("dor")])
-        .select(&[
-            col("tp"),
-            col("tn"),
-            col("fp"),
-            col("fn"),
-            col("tpr"),
-            col("tnr"),
-            col("fpr"),
-            col("fnr"),
-            col("prevalence"),
-            col("prevalence_threshold"),
-            col("informedness"),
-            col("precision"),
-            col("false_omission_rate"),
-            col("plr"),
-            col("nlr"),
-            col("acc"),
-            col("balanced_accuracy"),
-            col("f1"),
-            col("folkes_mallows_index"),
-            col("mcc"),
-            col("threat_score"),
-            col("markedness"),
-            col("fdr"),
-            col("npv"),
-            col("dor"),
-        ])
-        .fill_null(f64::NAN) // In Rust dividing by 0 results in Null for some reason.
-        .collect()?;
-
-    let out = result.into_struct("confusion_matrix".into());
-    Ok(out.into_series())
+    let [tn, fp, fn_, tp] = confusion.map(|v| v as f64);
+    let p = tp + fn_;
+    let n = fp + tn;
+    let tpr = tp / p;
+    let fpr = fp / n;
+    let precision = tp / (tp + fp);
+    let false_omission_rate = fn_ / (fn_ + tn);
+    let prevalence = p / (p + n);
+    let threat_score = tp / (tp + fn_ + fp);
+    let fnr = 1.0 - tpr;
+    let tnr = 1.0 - fpr;
+    let npv = 1.0 - false_omission_rate;
+    let fdr = 1.0 - precision;
+    let plr = tpr / fpr;
+    let nlr = fnr / tnr;
+    let values = [
+        tp,
+        tn,
+        fp,
+        fn_,
+        tpr,
+        tnr,
+        fpr,
+        fnr,
+        prevalence,
+        ((tpr * fpr).sqrt() - fpr) / (tpr - fpr),
+        tpr + tnr - 1.0,
+        precision,
+        false_omission_rate,
+        plr,
+        nlr,
+        (tp + tn) / (p + n),
+        (tpr + tnr) / 2.0,
+        2.0 * precision * tpr / (precision + tpr),
+        (precision * tpr).sqrt(),
+        (tpr * tnr * precision * npv).sqrt() - (fnr * fpr * false_omission_rate * fdr).sqrt(),
+        threat_score,
+        precision - false_omission_rate,
+        fdr,
+        npv,
+        plr / nlr,
+    ];
+    let names = [
+        "tp",
+        "tn",
+        "fp",
+        "fn",
+        "tpr",
+        "tnr",
+        "fpr",
+        "fnr",
+        "prevalence",
+        "prevalence_threshold",
+        "informedness",
+        "precision",
+        "false_omission_rate",
+        "plr",
+        "nlr",
+        "acc",
+        "balanced_accuracy",
+        "f1",
+        "folkes_mallows_index",
+        "mcc",
+        "threat_score",
+        "markedness",
+        "fdr",
+        "npv",
+        "dor",
+    ];
+    let fields: Vec<Series> = names
+        .into_iter()
+        .zip(values)
+        .map(|(name, value)| Series::new(name.into(), [value]))
+        .collect();
+    Ok(StructChunked::from_series("confusion_matrix".into(), 1, fields.iter())?.into_series())
 }

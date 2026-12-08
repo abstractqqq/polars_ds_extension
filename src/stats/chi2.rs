@@ -14,46 +14,59 @@ fn chi2_full_output(fields: &[Field]) -> PolarsResult<Field> {
     Ok(Field::new("chi2_full".into(), DataType::Struct(v)))
 }
 
-fn _chi2_helper(inputs: &[Series]) -> PolarsResult<(LazyFrame, usize, usize)> {
-    // Return a df with necessary values to compute chi2, together
-    // with nrows and ncols
-    let s1_name = "s1";
-    let s2_name = "s2";
-
+fn _chi2_helper(inputs: &[Series]) -> PolarsResult<(DataFrame, usize, usize)> {
     let u1 = inputs[0].unique()?;
-    let u1_len = u1.len();
     let u2 = inputs[1].unique()?;
-    let u2_len = u2.len();
-    // Get the cartesian product
-    let df1 = df!(s1_name => u1)?.lazy();
-    let df2 = df!(s2_name => u2)?.lazy();
-    let cross = df1.cross_join(df2, None);
+    let (n1, n2) = (u1.len(), u2.len());
+    let cross =
+        df!("s1" => u1)?.cross_join(&df!("s2" => u2)?, None, None, MaintainOrderJoin::None)?;
+    let mut counts = crate::utils::eager::group_counts(
+        &df!("s1" => &inputs[0], "s2" => &inputs[1])?,
+        &["s1", "s2"],
+    )?;
+    counts.rename("cnt", "ob".into())?;
+    let mut frame = cross.join(
+        &counts,
+        ["s1", "s2"],
+        ["s1", "s2"],
+        JoinArgs::new(JoinType::Left),
+        None,
+    )?;
+    let observed = frame
+        .column("ob")?
+        .cast(&DataType::UInt64)?
+        .u64()?
+        .fill_null_with_values(0)?;
+    let total = observed.sum().unwrap_or(0) as f64;
+    let mut margins = Vec::with_capacity(2);
+    for key in ["s1", "s2"] {
+        let mut marginal = vec![0u64; frame.height()];
+        for group in crate::utils::eager::group_indices(&frame, &[key])? {
+            let sum = observed.take(&group)?.sum().unwrap_or(0);
+            for index in group.into_no_null_iter() {
+                marginal[index as usize] = sum;
+            }
+        }
+        margins.push(marginal);
+    }
+    let expected: Vec<f64> = margins[0]
+        .iter()
+        .zip(&margins[1])
+        .map(|(a, b)| (a * b) as f64 / total)
+        .collect();
+    frame.with_column(observed.into_series().into_column())?;
+    frame.with_column(Series::new("ex".into(), expected).into_column())?;
+    Ok((frame, n1, n2))
+}
 
-    // Create a "fake" contigency table
-    let s1 = inputs[0].clone();
-    let s2 = inputs[1].clone();
-    let df3 = df!(s1_name => s1, s2_name => s2)?
-        .lazy()
-        .group_by([col(s1_name), col(s2_name)])
-        .agg([len().cast(DataType::UInt64).alias("ob")]);
-
-    let df4 = cross
-        .join(
-            df3,
-            [col(s1_name), col(s2_name)],
-            [col(s1_name), col(s2_name)],
-            JoinArgs::new(JoinType::Left),
-        )
-        .with_column(col("ob").fill_null(0));
-
-    // Compute the statistic
-    let frame = df4.with_columns([((col("ob").sum().over([s2_name])?
-        * col("ob").sum().over([s1_name])?)
-    .cast(DataType::Float64)
-        / col("ob").sum().cast(DataType::Float64))
-    .alias("ex")]);
-
-    Ok((frame, u1_len, u2_len))
+fn chi2_statistic(frame: &DataFrame) -> PolarsResult<f64> {
+    Ok(frame
+        .column("ob")?
+        .u64()?
+        .into_no_null_iter()
+        .zip(frame.column("ex")?.f64()?.into_no_null_iter())
+        .map(|(observed, expected)| (observed as f64 - expected).powi(2) / expected)
+        .sum())
 }
 
 fn _chi2_pvalue(stats: f64, dof: usize) -> PolarsResult<f64> {
@@ -72,18 +85,7 @@ fn _chi2_pvalue(stats: f64, dof: usize) -> PolarsResult<f64> {
 fn pl_chi2(inputs: &[Series]) -> PolarsResult<Series> {
     let (df, u1_len, u2_len) = _chi2_helper(inputs)?;
 
-    let mut final_df = df
-        .select([
-            ((col("ob").cast(DataType::Float64) - col("ex")).pow(2) / col("ex"))
-                .sum()
-                .alias("output"),
-        ])
-        .collect()?;
-
-    // Get the statistic
-    let out = final_df.drop_in_place("output").unwrap();
-    let stats = out.f64()?;
-    let stats = stats.get(0).unwrap_or(f64::NAN);
+    let stats = chi2_statistic(&df)?;
     // Compute p value. It is a special case of Gamma distribution
     let dof = u1_len.abs_diff(1) * u2_len.abs_diff(1);
     let p = _chi2_pvalue(stats, dof)?;
@@ -96,31 +98,13 @@ fn pl_chi2_full(inputs: &[Series]) -> PolarsResult<Series> {
     let s2_name = inputs[1].name();
 
     let (df, u1_len, u2_len) = _chi2_helper(inputs)?;
-    // cheap clone
-    let mut df2 = df
-        .clone()
-        .select([
-            col("s1").alias(s1_name.clone()),
-            col("s2").alias(s2_name.clone()),
-            col("ex").alias("E[freq]"),
-        ])
-        .collect()?;
-    let ef = df2.drop_in_place("E[freq]").unwrap();
-    let s1 = df2.drop_in_place(s1_name).unwrap();
-    let s2 = df2.drop_in_place(s2_name).unwrap();
-
-    let mut final_df = df
-        .select([
-            ((col("ob").cast(DataType::Float64) - col("ex")).pow(2) / col("ex"))
-                .sum()
-                .alias("output"),
-        ])
-        .collect()?;
-
-    // Get the statistic
-    let out = final_df.drop_in_place("output").unwrap();
-    let stats = out.f64()?;
-    let stats = stats.get(0).unwrap_or(f64::NAN);
+    let mut s1 = df.column("s1")?.clone();
+    s1.rename(s1_name.clone());
+    let mut s2 = df.column("s2")?.clone();
+    s2.rename(s2_name.clone());
+    let mut ef = df.column("ex")?.clone();
+    ef.rename("E[freq]".into());
+    let stats = chi2_statistic(&df)?;
     let dof = u1_len.abs_diff(1) * u2_len.abs_diff(1);
     let p = _chi2_pvalue(stats, dof)?;
     let stats_column = Column::new_scalar("statistic".into(), stats.into(), 1);

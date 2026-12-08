@@ -1,28 +1,24 @@
+use crate::utils::eager::{group_counts, group_indices};
 use polars::prelude::*;
 use pyo3_polars::derive::polars_expr;
 
 #[polars_expr(output_type=Float64)]
 fn pl_conditional_entropy(inputs: &[Series]) -> PolarsResult<Series> {
-    let df = df!("x" => inputs[0].clone(), "y" => inputs[1].clone())?;
-
-    let mut out = df
-        .lazy()
-        .group_by([col("x"), col("y")])
-        .agg([len().alias("cnt")])
-        .with_columns([
-            (col("cnt").sum().cast(DataType::Float64).over([col("y")])?
-                / col("cnt").sum().cast(DataType::Float64))
-            .alias("p(y)"),
-            (col("cnt").cast(DataType::Float64) / col("cnt").sum().cast(DataType::Float64))
-                .alias("p(x,y)"),
-        ])
-        .select([(lit(-1.0f64)
-            * ((col("p(x,y)") / col("p(y)"))
-                .log(lit(std::f64::consts::E))
-                .dot(col("p(x,y)"))))
-        .alias("H(x|y)")])
-        .collect()?;
-
-    out.drop_in_place("H(x|y)")
-        .map(|s| s.as_materialized_series().clone())
+    let df = df!("x" => &inputs[0], "y" => &inputs[1])?;
+    let counts = group_counts(&df, &["x", "y"])?;
+    let count = counts.column("cnt")?.idx()?;
+    let total = count.sum().unwrap_or(0) as f64;
+    let mut entropy = 0.0;
+    for group in group_indices(&counts, &["y"])? {
+        let joint_counts = count.take(&group)?;
+        let marginal = joint_counts.sum().unwrap_or(0) as f64;
+        entropy -= joint_counts
+            .into_no_null_iter()
+            .map(|n| {
+                let n = n as f64;
+                (n / total) * (n / marginal).ln()
+            })
+            .sum::<f64>();
+    }
+    Ok(Series::new("H(x|y)".into(), [entropy]))
 }

@@ -30,7 +30,6 @@ use faer::{
     Col, MatRef,
 };
 use itertools::Itertools;
-use polars::prelude as pl;
 use polars::prelude::*;
 use pyo3_polars::derive::polars_expr;
 
@@ -133,7 +132,9 @@ fn series_to_mat_for_lr_f32(
             // false, because it has nulls
             Ok((df, BooleanChunked::from_slice("".into(), &[false])))
         }
-        NullPolicy::RAISE => Err(PolarsError::ComputeError("null values found in data".into())),
+        NullPolicy::RAISE => Err(PolarsError::ComputeError(
+            "null values found in data".into(),
+        )),
         NullPolicy::SKIP => {
             let mask = inputs[1..]
                 .iter()
@@ -143,16 +144,15 @@ fn series_to_mat_for_lr_f32(
             Ok((df, mask))
         }
         NullPolicy::FILL(x) => {
-            let filled = inputs[1..]
-                .iter()
-                .map(|s| {
-                    pl::col(s.name().clone())
-                        .cast(DataType::Float32)
-                        .fill_null(lit(x))
-                })
-                .collect::<Vec<_>>();
-
-            df = df.lazy().with_columns(filled).collect()?;
+            // Fill predictors eagerly; execution belongs to the host Polars runtime.
+            for input in &inputs[1..] {
+                df.try_apply(input.name().as_str(), |s| {
+                    Ok(s.cast(&DataType::Float32)?
+                        .f32()?
+                        .fill_null_with_values(x)?
+                        .into_series())
+                })?;
+            }
 
             if y_has_null {
                 let mask = inputs[0].is_not_null();
@@ -164,16 +164,15 @@ fn series_to_mat_for_lr_f32(
             }
         }
         NullPolicy::FILL_WINDOW(x) => {
-            let filled = inputs[1..]
-                .iter()
-                .map(|s| {
-                    pl::col(s.name().clone())
-                        .cast(DataType::Float32)
-                        .fill_null(lit(x))
-                })
-                .collect::<Vec<_>>();
-
-            df = df.lazy().with_columns(filled).collect()?;
+            // Fill predictors eagerly; execution belongs to the host Polars runtime.
+            for input in &inputs[1..] {
+                df.try_apply(input.name().as_str(), |s| {
+                    Ok(s.cast(&DataType::Float32)?
+                        .f32()?
+                        .fill_null_with_values(x)?
+                        .into_series())
+                })?;
+            }
 
             if y_has_null {
                 // Unlike fill, this doesn't drop y's nulls
@@ -235,10 +234,12 @@ fn series_to_mat_for_multi_lr_f32(
     }
 
     let df = match null_policy {
-        NullPolicy::RAISE => Err(PolarsError::ComputeError("null values found in data".into())),
+        NullPolicy::RAISE => Err(PolarsError::ComputeError(
+            "null values found in data".into(),
+        )),
 
         NullPolicy::FILL(x) => {
-            let df = DataFrame::new(
+            let mut df = DataFrame::new(
                 inputs[0].len(),
                 inputs.iter().map(|s| s.clone().into_column()).collect(),
             )?;
@@ -250,16 +251,16 @@ fn series_to_mat_for_multi_lr_f32(
                     "filling nulls is not supported for multi-target linear regression when targets contain nulls".into(),
                 ))
             } else {
-                let filled = inputs[last_target_idx..]
-                    .iter()
-                    .map(|s| {
-                        pl::col(s.name().clone())
-                            .cast(DataType::Float32)
-                            .fill_null(lit(x))
-                    })
-                    .collect::<Vec<_>>();
-
-                df.lazy().with_columns(filled).collect()
+                // Fill predictors eagerly; execution belongs to the host Polars runtime.
+                for input in &inputs[last_target_idx..] {
+                    df.try_apply(input.name().as_str(), |s| {
+                        Ok(s.cast(&DataType::Float32)?
+                            .f32()?
+                            .fill_null_with_values(x)?
+                            .into_series())
+                    })?;
+                }
+                Ok(df)
             }
         }
         _ => Err(PolarsError::ComputeError(
@@ -431,11 +432,7 @@ fn pl_lr_multi_f32(inputs: &[Series], kwargs: MultiLRKwargs) -> PolarsResult<Ser
                 faer_solve_lr(x, y, kwargs.l2_reg as f32, add_bias, solver)
             }
         }
-        _ => {
-            return Err(PolarsError::ComputeError(
-                "method is not supported".into(),
-            ))
-        }
+        _ => return Err(PolarsError::ComputeError("method is not supported".into())),
     };
 
     let columns: Vec<Column> = y_names
@@ -490,11 +487,7 @@ fn pl_lr_multi_pred_f32(inputs: &[Series], kwargs: MultiLRKwargs) -> PolarsResul
                 faer_solve_lr(x, y, kwargs.l2_reg as f32, add_bias, solver)
             }
         }
-        _ => {
-            return Err(PolarsError::ComputeError(
-                "method is not supported".into(),
-            ))
-        }
+        _ => return Err(PolarsError::ComputeError("method is not supported".into())),
     };
 
     let pred = x * &coeffs;

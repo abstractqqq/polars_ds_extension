@@ -12,6 +12,7 @@ on:
       - python/**
       - src/**
       - tests/**
+      - scripts/check_eager_polars.py
       - .github/workflows/python-tests.yml
 
 concurrency:
@@ -74,6 +75,9 @@ jobs:
         run: |
           pip install -r requirements.txt
           maturin develop --release --locked
+
+      - name: Verify eager-only Rust dependency graph
+        run: python scripts/check_eager_polars.py
 
       - name: Install Python dependencies
         run: |

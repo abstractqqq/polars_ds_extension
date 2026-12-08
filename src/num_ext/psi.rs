@@ -40,9 +40,8 @@ fn psi_with_bps_helper(s: &Float64Chunked, bp: &[f64]) -> Vec<u32> {
     let mut c = vec![0u32; bp.len()];
     for arr in s.downcast_iter() {
         let chunk_slice: &[f64] = arr.values();
-        let chunk_ordered: &[OrderedFloat<f64>] = unsafe {
-            std::mem::transmute::<&[f64], &[OrderedFloat<f64>]>(chunk_slice)
-        };
+        let chunk_ordered: &[OrderedFloat<f64>] =
+            unsafe { std::mem::transmute::<&[f64], &[OrderedFloat<f64>]>(chunk_slice) };
         for x in chunk_ordered {
             match bp.binary_search(x) {
                 Ok(j) => c[j] += 1,
@@ -55,37 +54,32 @@ fn psi_with_bps_helper(s: &Float64Chunked, bp: &[f64]) -> Vec<u32> {
 
 /// Helper function to create PSI reports for numeric PSI computations.
 #[inline(always)]
-fn psi_frame(bp: &[f64], bp_name: &str, cnt1: &[u32], cnt2: &[u32]) -> PolarsResult<LazyFrame> {
-    let b = Float64Chunked::from_slice("".into(), bp);
-    let c1 = UInt32Chunked::from_slice("".into(), cnt1);
-    let c2 = UInt32Chunked::from_slice("".into(), cnt2);
+fn add_psi_columns(frame: &mut DataFrame, baseline: &str, actual: &str) -> PolarsResult<()> {
+    let b = frame.column(baseline)?.cast(&DataType::Float64)?;
+    let a = frame.column(actual)?.cast(&DataType::Float64)?;
+    let b = b.f64()?.fill_null_with_values(0.0)?;
+    let a = a.f64()?.fill_null_with_values(0.0)?;
+    let bsum = b.sum().unwrap_or(0.0);
+    let asum = a.sum().unwrap_or(0.0);
+    // A comparison rather than f64::max preserves NaN when a sample total is zero.
+    let clip = |v: f64| if v < 0.0001 { 0.0001 } else { v };
+    let bp: Vec<f64> = b.into_no_null_iter().map(|v| clip(v / bsum)).collect();
+    let ap: Vec<f64> = a.into_no_null_iter().map(|v| clip(v / asum)).collect();
+    let psi: Vec<f64> = bp
+        .iter()
+        .zip(&ap)
+        .map(|(b, a)| (b - a) * (b / a).ln())
+        .collect();
+    frame.with_column(Series::new("baseline_pct".into(), bp).into_column())?;
+    frame.with_column(Series::new("actual_pct".into(), ap).into_column())?;
+    frame.with_column(Series::new("psi_bin".into(), psi).into_column())?;
+    Ok(())
+}
 
-    let df = df!(
-        bp_name => b,
-        "cnt_baseline" => c1,
-        "cnt_actual" => c2,
-    )?
-    .lazy();
-
-    Ok(df
-        .with_columns([
-            (col("cnt_baseline").cast(DataType::Float64)
-                / col("cnt_baseline").sum().cast(DataType::Float64))
-            .clip_min(lit(0.0001))
-            .alias("baseline_pct"),
-            (col("cnt_actual").cast(DataType::Float64)
-                / col("cnt_actual").sum().cast(DataType::Float64))
-            .clip_min(lit(0.0001))
-            .alias("actual_pct"),
-        ])
-        .select([
-            col(bp_name),
-            col("baseline_pct"),
-            col("actual_pct"),
-            ((col("baseline_pct") - col("actual_pct"))
-                * ((col("baseline_pct") / col("actual_pct")).log(lit(std::f64::consts::E))))
-            .alias("psi_bin"),
-        ]))
+fn psi_frame(bp: &[f64], bp_name: &str, cnt1: &[u32], cnt2: &[u32]) -> PolarsResult<DataFrame> {
+    let mut frame = df!(bp_name => bp, "cnt_baseline" => cnt1, "cnt_actual" => cnt2)?;
+    add_psi_columns(&mut frame, "cnt_baseline", "cnt_actual")?;
+    frame.select([bp_name, "baseline_pct", "actual_pct", "psi_bin"])
 }
 
 /// Computs PSI with custom breakpoints and returns a report
@@ -101,7 +95,7 @@ fn pl_psi_w_bps(inputs: &[Series]) -> PolarsResult<Series> {
     let c1 = psi_with_bps_helper(data1, bp);
     let c2 = psi_with_bps_helper(data2, bp);
 
-    let psi_report = psi_frame(bp, "<=", &c1, &c2)?.collect()?;
+    let psi_report = psi_frame(bp, "<=", &c1, &c2)?;
     Ok(psi_report.into_struct("".into()).into_series())
 }
 
@@ -121,7 +115,7 @@ fn pl_psi_report(inputs: &[Series]) -> PolarsResult<Series> {
     let ref_cnt = binding_cnt.cont_slice().unwrap();
 
     let new_cnt = psi_with_bps_helper(new, ref_brk);
-    let psi_report = psi_frame(ref_brk, "<=", ref_cnt, &new_cnt)?.collect()?;
+    let psi_report = psi_frame(ref_brk, "<=", ref_cnt, &new_cnt)?;
 
     Ok(psi_report.into_struct("".into()).into_series())
 }
@@ -138,38 +132,23 @@ fn pl_psi_discrete_report(inputs: &[Series]) -> PolarsResult<Series> {
         "baseline_cnt" => &inputs[3], // ref cnt
     )?;
 
-    let psi_report = df1
-        .lazy()
-        .join(
-            df2.lazy(),
-            [col("actual_cat")],
-            [col("baseline_cat")],
-            JoinArgs::new(JoinType::Full),
-        )
-        .with_columns([
-            col("baseline_cnt").fill_null(0),
-            col("actual_cnt").fill_null(0),
-        ])
-        .with_columns([
-            (col("baseline_cnt").cast(DataType::Float64)
-                / col("baseline_cnt").sum().cast(DataType::Float64))
-            .clip_min(lit(0.0001))
-            .alias("baseline_pct"),
-            (col("actual_cnt").cast(DataType::Float64)
-                / col("actual_cnt").sum().cast(DataType::Float64))
-            .clip_min(lit(0.0001))
-            .alias("actual_pct"),
-        ])
-        .select([
-            col("baseline_cat").alias("baseline_category"),
-            col("actual_cat").alias("actual_category"),
-            col("baseline_pct"),
-            col("actual_pct"),
-            ((col("baseline_pct") - col("actual_pct"))
-                * ((col("baseline_pct") / col("actual_pct")).log(lit(std::f64::consts::E))))
-            .alias("psi_bin"),
-        ])
-        .collect()?;
+    let mut frame = df1.join(
+        &df2,
+        ["actual_cat"],
+        ["baseline_cat"],
+        JoinArgs::new(JoinType::Full),
+        None,
+    )?;
+    add_psi_columns(&mut frame, "baseline_cnt", "actual_cnt")?;
+    frame.rename("baseline_cat", "baseline_category".into())?;
+    frame.rename("actual_cat", "actual_category".into())?;
+    let psi_report = frame.select([
+        "baseline_category",
+        "actual_category",
+        "baseline_pct",
+        "actual_pct",
+        "psi_bin",
+    ])?;
 
     Ok(psi_report.into_struct("".into()).into_series())
 }

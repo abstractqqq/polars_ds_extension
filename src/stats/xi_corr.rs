@@ -1,6 +1,6 @@
 use super::simple_stats_output;
 use crate::stats_utils::normal;
-use polars::{prelude::*, series::ops::NullBehavior};
+use polars::prelude::*;
 use pyo3_polars::derive::polars_expr;
 
 fn _xi_corr(inputs: &[Series]) -> PolarsResult<Series> {
@@ -8,19 +8,21 @@ fn _xi_corr(inputs: &[Series]) -> PolarsResult<Series> {
     // Input 1 should be y.rank(method="max").cast(pl.Float64).alias("r")
     // Input 2 should be (-y).rank(method="max").cast(pl.Float64).alias("l")
 
-    let df = df!("x_rk" => &inputs[0], "r" => &inputs[1], "l" => &inputs[2])?.lazy();
-    Ok(df
-        .sort(["x_rk"], Default::default())
-        .select([(lit(1.0)
-            - ((len().cast(DataType::Float64) / lit(2.0))
-                * col("r").diff(lit(1), NullBehavior::Ignore).abs().sum())
-                / (col("l") * (len() - col("l"))).sum())
-        .alias("statistic")])
-        .collect()?
-        .drop_in_place("statistic")
-        .unwrap()
-        .as_materialized_series()
-        .clone())
+    let df = df!("x_rk" => &inputs[0], "r" => &inputs[1], "l" => &inputs[2])?
+        .sort(["x_rk"], Default::default())?;
+    let r = df.column("r")?.f64()?;
+    let l = df.column("l")?.f64()?;
+    let n = df.height() as f64;
+    let differences: f64 = r
+        .iter()
+        .zip(r.iter().skip(1))
+        .filter_map(|(a, b)| Some((b? - a?).abs()))
+        .sum();
+    let denominator: f64 = l.iter().flatten().map(|v| v * (n - v)).sum();
+    Ok(Series::new(
+        "statistic".into(),
+        [1.0 - (n / 2.0) * differences / denominator],
+    ))
 }
 
 #[polars_expr(output_type=Float64)]

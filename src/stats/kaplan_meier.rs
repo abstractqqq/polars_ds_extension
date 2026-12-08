@@ -26,23 +26,38 @@ fn pl_kaplan_meier(inputs: &[Series]) -> PolarsResult<Series> {
     }
 
     let df = df!("status"=>&inputs[0], "time_exit"=>&inputs[1])?;
-    let table = df
-        .lazy()
-        .group_by(["time_exit"])
-        .agg([len().alias("cnt"), col("status").sum().alias("events")])
-        .sort(["time_exit"], SortMultipleOptions::default())
-        .with_column(
-            (lit(n1 as u32) - col("cnt").cum_sum(false).shift_and_fill(1, lit(0)))
-                .alias("n_at_risk"),
-        )
-        .select([
-            col("time_exit").alias("t"),
-            (lit(1f64)
-                - col("events").cast(DataType::Float64) / col("n_at_risk").cast(DataType::Float64))
-            .cum_prod(false)
-            .alias("prob"),
-        ])
-        .collect()?;
+    let groups = crate::utils::eager::group_indices(&df, &["time_exit"])?;
+    let first = crate::utils::eager::group_firsts(&groups);
+    let times = inputs[1].take(&first)?;
+    let status = inputs[0].cast(&DataType::Float64)?;
+    let mut counts = Vec::with_capacity(groups.len());
+    let mut events = Vec::with_capacity(groups.len());
+    for group in groups {
+        counts.push(group.len() as u32);
+        events.push(status.take(&group)?.f64()?.sum().unwrap_or(0.0));
+    }
+    let table =
+        df!("t" => times, "cnt" => counts, "events" => events)?.sort(["t"], Default::default())?;
+    let mut at_risk = n1 as f64;
+    let mut probability = 1.0;
+    let probabilities: Vec<f64> = table
+        .column("cnt")?
+        .u32()?
+        .into_no_null_iter()
+        .zip(table.column("events")?.f64()?.into_no_null_iter())
+        .map(|(count, events)| {
+            probability *= 1.0 - events / at_risk;
+            at_risk -= count as f64;
+            probability
+        })
+        .collect();
+    let table = DataFrame::new(
+        table.height(),
+        vec![
+            table.column("t")?.clone(),
+            Series::new("prob".into(), probabilities).into_column(),
+        ],
+    )?;
 
     let ca = table.into_struct("kaplan_meier".into());
     Ok(ca.into_series())

@@ -8,10 +8,8 @@ use pyo3_polars::derive::polars_expr;
 pub fn pl_kendall_tau(inputs: &[Series]) -> PolarsResult<Series> {
     let name = inputs[0].name();
     let mut df = df!("x" => &inputs[0], "y" => &inputs[1])?
-        .lazy()
-        .filter(col("x").is_not_null().and(col("y").is_not_null()))
-        .sort(["x", "y"], Default::default())
-        .collect()?;
+        .drop_nulls::<String>(None)?
+        .sort(["x", "y"], Default::default())?;
     df.rechunk_mut();
 
     let n = df.height();

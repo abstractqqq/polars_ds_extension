@@ -8,14 +8,12 @@ use polars::{
     prelude::*,
     series::Series,
 };
-use pyo3_polars::export::{
-    polars_core::{
-        runtime::RAYON as POOL,
-        utils::rayon::iter::{IndexedParallelIterator, IntoParallelRefIterator, ParallelIterator},
-    },
-    polars_plan::plans::FieldsMapper,
+use pyo3_polars::export::polars_core::{
+    runtime::RAYON as POOL,
+    utils::rayon::iter::{IndexedParallelIterator, IntoParallelRefIterator, ParallelIterator},
 };
 
+pub(crate) mod eager;
 pub(crate) mod parallelism;
 
 pub enum IndexOrder {
@@ -322,7 +320,15 @@ pub fn complex_output(_: &[Field]) -> PolarsResult<Field> {
 }
 
 pub fn float_output(fields: &[Field]) -> PolarsResult<Field> {
-    FieldsMapper::new(fields).map_to_float_dtype()
+    let field = fields
+        .first()
+        .ok_or_else(|| polars_err!(ComputeError: "expected at least one input field"))?;
+    let dtype = match field.dtype() {
+        DataType::Float16 => DataType::Float16,
+        DataType::Float32 => DataType::Float32,
+        _ => DataType::Float64,
+    };
+    Ok(Field::new(field.name().clone(), dtype))
 }
 
 // --- Distances and Distance Related Abstractions ---

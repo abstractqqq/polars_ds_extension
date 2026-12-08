@@ -369,6 +369,14 @@ preserves the linear
 quantiles and interval labels of Polars 1 via the still-available `qcut` API;
 `bin_quantiles` uses different breakpoints and is not a numerical replacement.
 
+The native extension uses eager Rust Polars operations inside plugin functions.
+The host Python Polars runtime handles lazy planning, groups, and streaming; this
+preserves lazy/grouped usage without embedding a second execution engine in PDS.
+Plugin derive/schema support still depends on `polars-plan`. The build checks
+`python scripts/check_eager_polars.py` to prevent execution-engine dependencies
+from returning. See [the migration audit](EAGER_POLARS.md) for replaced operations
+and validation.
+
 ## Build From Source
 
 The guide here is not specific to LTS CPU, and can be used generally.
