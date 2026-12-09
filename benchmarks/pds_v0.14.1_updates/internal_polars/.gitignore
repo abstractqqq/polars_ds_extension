@@ -1,0 +1,3 @@
+/results/**/outputs/
+/results/**/*.stderr.log
+/roc_auc_prototypes/target/

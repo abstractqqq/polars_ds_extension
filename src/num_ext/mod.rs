@@ -17,6 +17,7 @@ mod mutual_info;
 mod pca;
 mod psi;
 mod quantile_regression;
+mod roc_auc;
 mod rolling_ewls;
 mod rolling_ewls_1d;
 mod splines;

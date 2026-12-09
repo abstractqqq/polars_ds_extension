@@ -22,6 +22,50 @@ fn tpr_fpr_output(_: &[Field]) -> PolarsResult<Field> {
     Ok(Field::new("tpr_fpr".into(), DataType::Struct(v)))
 }
 
+// Only terminal output construction uses a DataFrame; ranking and cumulative
+// reductions operate on chunk-aware iterators and bounded score bins.
+fn floating_tp_fp_frame(
+    predicted: &Series,
+    actual: &Series,
+    as_ratio: bool,
+) -> PolarsResult<DataFrame> {
+    let predicted = predicted.cast(&DataType::Float64)?;
+    let scores = predicted.f64()?;
+    let labels = actual.u32()?;
+    let rows = || scores.into_no_null_iter().zip(labels.into_no_null_iter());
+    let (mut thresholds, mut precision) = (Vec::new(), Vec::new());
+    let (mut tp, mut fp) = (Vec::<u32>::new(), Vec::<u32>::new());
+    let (mut positive_removed, mut negative_removed) = (0, 0);
+    let counts = super::roc_auc::for_each_bin(scores.len(), rows, |counts, bin| {
+        let positive = counts.positives - positive_removed;
+        let negative = counts.negatives - negative_removed;
+        thresholds.push(bin.score);
+        tp.push(positive as u32);
+        fp.push(negative as u32);
+        precision.push(positive as f64 / (positive + negative) as f64);
+        positive_removed += bin.positives;
+        negative_removed += bin.negatives;
+    })
+    .map_err(|e| PolarsError::ComputeError(e.into()))?;
+    thresholds.push(f64::INFINITY);
+    tp.push(0);
+    fp.push(0);
+    precision.push(0.0);
+    if as_ratio {
+        let tpr: Vec<f64> = tp
+            .iter()
+            .map(|v| *v as f64 / counts.positives as f64)
+            .collect();
+        let fpr: Vec<f64> = fp
+            .iter()
+            .map(|v| *v as f64 / counts.negatives as f64)
+            .collect();
+        df!("threshold" => thresholds, "tpr" => tpr, "fpr" => fpr, "precision" => precision)
+    } else {
+        df!("threshold" => thresholds, "tp" => tp, "fp" => fp, "precision" => precision)
+    }
+}
+
 fn tp_fp_frame(
     predicted: &Series,
     actual: &Series,
@@ -42,7 +86,11 @@ fn tp_fp_frame(
         ));
     }
 
-    // Start computing
+    if predicted.dtype().is_float() {
+        return floating_tp_fp_frame(predicted, actual, as_ratio);
+    }
+    // Retain exact integer grouping: converting integers to Float64 before
+    // binning could merge distinct scores above 2**53 in combined metrics.
     let n = predicted.len() as u32;
     let df = df!(
         "threshold" => predicted,
@@ -231,21 +279,14 @@ fn pl_roc_auc(inputs: &[Series]) -> PolarsResult<Series> {
         return Ok(Series::from_iter([f64::NAN]));
     }
 
-    let mut frame = tp_fp_frame(predicted, actual, positive_cnt, true)?.select(["tpr", "fpr"])?;
-    frame.rechunk_mut();
-
-    let tpr = frame.drop_in_place("tpr").unwrap();
-    let fpr = frame.drop_in_place("fpr").unwrap();
-
-    // Should be contiguous. No need to rechunk
-    let y = tpr.f64().unwrap();
-    let x = fpr.f64().unwrap();
-
-    let y = y.cont_slice()?;
-    let x = x.cont_slice()?;
-
-    let auc = -super::trapz::trapz(y, x);
-    Ok(Series::from_vec("roc_auc".into(), vec![auc]))
+    polars_ensure!(actual.len() == predicted.len() && !actual.has_nulls() && !predicted.has_nulls(),
+        ComputeError: "roc auc: input columns must be equal length and contain no null values");
+    let scores = predicted.f64()?;
+    let labels = actual.u32()?;
+    let rows = || scores.into_no_null_iter().zip(labels.into_no_null_iter());
+    let auc =
+        super::roc_auc::auc(scores.len(), rows).map_err(|e| PolarsError::ComputeError(e.into()))?;
+    Ok(Series::new("roc_auc".into(), [auc]))
 }
 
 // bcm = binary confusion matrix

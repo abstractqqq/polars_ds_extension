@@ -13,7 +13,7 @@ the current source requires an embedded lazy or streaming execution engine.
 | Native module | Previous internal lazy operations | Eager replacement |
 | --- | --- | --- |
 | `num_ext/linear_regression{,_f32}.rs` | Cast and fill predictor nulls | Series casts and fill operations |
-| `num_ext/tp_fp.rs` | Group/sort thresholds, cumulative counts, metric expressions | Eager aggregation/sort and cumulative numerical kernels |
+| `num_ext/tp_fp.rs`, `num_ext/roc_auc.rs` | Group/sort thresholds, cumulative counts, metric expressions | Adaptive exact score bins and rank counting for floating scores; eager integer aggregation retained |
 | `num_ext/psi.rs` | Percentage expressions and full joins | Eager join and percentage/logarithm kernels |
 | `num_ext/woe_iv.rs` | Null filtering, grouped counts/sums, smoothing expressions | Eager filtering/aggregation and smoothed ratios |
 | `num_ext/target_encode.rs` | Grouped means and logistic smoothing | Eager grouped means and smoothing |
@@ -64,7 +64,19 @@ execution. Some replacements implement window/cumulative formulas directly;
 those require numerical and edge-case validation rather than just changing a
 DataFrame method name.
 
+## Adaptive ROC follow-up
+
+Floating-score ROC AUC now uses exact rank counting over adaptive score bins.
+ROC curves and combined binary metrics share those bins. Tiny inputs sort
+pairs directly; larger inputs use a bounded hash attempt and replay the full
+input through pair sorting on overflow. Integer combined metrics retain eager
+integer grouping to preserve distinct values above `2**53`.
+See [implementation details and new paired timings](benchmarks/pds_v0.14.1_updates/internal_polars/adaptive_roc_results.md).
+
 ## Validation and size
+
+The following size and validation snapshot is from the initial eager migration
+at `e000fd0`; the adaptive follow-up is measured separately in the linked report.
 
 | Artifact | Unchanged main | Eager-only plugins |
 | --- | ---: | ---: |
@@ -96,7 +108,12 @@ Validation against the installed wheel:
   have existing formatting differences. These were verified against the baseline
   and left out of this branch rather than mixing formatting changes into it.
 
-The local timing check in `benchmarks/eager_plugins.py` uses 50,000 rows, two
+A broader comparison against PyPI 0.14.0 and the matched main control is now
+available in [the runtime report](benchmarks/pds_v0.14.1_updates/internal_polars/eager_runtime_v014.md), covering
+188 workload/thread combinations, including one-thread runs and explicit
+regressions. The following table is only the earlier small sanity check.
+
+The local timing check in `benchmarks/pds_v0.14.1_updates/internal_polars/eager_plugins.py` uses 50,000 rows, two
 warmups and nine timed selections. Across four alternating baseline/eager process
 runs, median timings were:
 
@@ -111,8 +128,9 @@ runs, median timings were:
 These short measurements are noisy and are not general performance guarantees.
 Some eager aggregations were slower on this case; this branch establishes a
 binary-size saving, not uniform speedups. Grouping shape, parallelism and removal
-of optimizer-selected aggregation strategies can change runtime behavior. ROC
-groups are formed after sorting so eager grouping can use sorted-key groups.
+of optimizer-selected aggregation strategies can change runtime behavior. The initial ROC
+implementation formed groups after sorting; the adaptive follow-up replaces that
+path for floating scores.
 
 Reproduce the branch's measurement and guard:
 

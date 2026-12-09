@@ -1,0 +1,3974 @@
+{
+  "threads": 1,
+  "samples": 9,
+  "target_sample_ms": 10.0,
+  "profiles": {
+    "small": [
+      64,
+      4,
+      0
+    ],
+    "large": [
+      100000,
+      100,
+      0
+    ],
+    "groups_1000x64": [
+      64000,
+      8,
+      1000
+    ]
+  },
+  "workers": {
+    "pypi_014": {
+      "python": "3.10.19 (main, Jan 27 2026, 23:59:05) [Clang 21.1.4 ]",
+      "executable": "/tmp/pds-v014-runtime/bin/python",
+      "polars": "2.0.0",
+      "numpy": "2.2.6",
+      "pds": "0.14.0",
+      "pds_path": "/tmp/pds-v014-runtime/lib/python3.10/site-packages/polars_ds/__init__.py",
+      "native_path": "/tmp/pds-v014-runtime/lib/python3.10/site-packages/polars_ds/_polars_ds.abi3.so",
+      "native_bytes": 62715600,
+      "native_sha256": "7fdb2b9476eb2ce6236b67e3096d00ff5366a9807a8859fe860a3466e1e295cf",
+      "polars_threads": 1,
+      "affinity": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ]
+    },
+    "eager": {
+      "python": "3.10.19 (main, Jan 27 2026, 23:59:05) [Clang 21.1.4 ]",
+      "executable": "/home/zlm/Projects/polars_ds_extension/.venv/bin/python",
+      "polars": "2.0.0",
+      "numpy": "2.2.6",
+      "pds": "0.14.1",
+      "pds_path": "/tmp/pds-eager-installed/polars_ds/__init__.py",
+      "native_path": "/tmp/pds-eager-installed/polars_ds/_polars_ds.abi3.so",
+      "native_bytes": 29510608,
+      "native_sha256": "710f185854b8eb12c4e070ce410ec3b47dc2050eaac22ead9ffeb7f2c06f7f45",
+      "polars_threads": 1,
+      "affinity": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ]
+    },
+    "main_control": {
+      "python": "3.10.19 (main, Jan 27 2026, 23:59:05) [Clang 21.1.4 ]",
+      "executable": "/home/zlm/Projects/polars_ds_extension/.venv/bin/python",
+      "polars": "2.0.0",
+      "numpy": "2.2.6",
+      "pds": "0.14.1",
+      "pds_path": "/tmp/pds-eager-baseline-installed/polars_ds/__init__.py",
+      "native_path": "/tmp/pds-eager-baseline-installed/polars_ds/_polars_ds.abi3.so",
+      "native_bytes": 63098128,
+      "native_sha256": "14a4518087dec3563467892588d8e37b1b9e5e959ea4d8f8eaa04900aa0c1b0c",
+      "polars_threads": 1,
+      "affinity": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ]
+    }
+  },
+  "load_average_start": [
+    3.2099609375,
+    6.12548828125,
+    4.22216796875
+  ],
+  "cases": [
+    {
+      "profile": "groups_1000x64",
+      "operation": "lin_reg_fill_f64",
+      "builds": {
+        "eager": {
+          "ok": true,
+          "warm_ns": 11553840,
+          "rows": 1000,
+          "schema": "Schema([('outer', Int64), ('out', List(Float64))])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-groups_1000x64-lin_reg_fill_f64-eager.arrow",
+          "samples_ns": [
+            12374749.0,
+            12008646.0,
+            12129777.0,
+            12268043.0,
+            12091306.0,
+            11732367.0,
+            12681861.0,
+            12237481.0,
+            12164761.0
+          ],
+          "median_ms": 12.164761,
+          "min_ms": 11.732367,
+          "max_ms": 12.681861
+        },
+        "pypi_014": {
+          "ok": true,
+          "warm_ns": 37203640,
+          "rows": 1000,
+          "schema": "Schema([('outer', Int64), ('out', List(Float64))])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-groups_1000x64-lin_reg_fill_f64-pypi_014.arrow",
+          "samples_ns": [
+            39416913.0,
+            38283509.0,
+            42830678.0,
+            40198032.0,
+            39783362.0,
+            44353364.0,
+            40345639.0,
+            39692626.0,
+            39180969.0
+          ],
+          "median_ms": 39.783362,
+          "min_ms": 38.283509,
+          "max_ms": 44.353364
+        },
+        "main_control": {
+          "ok": true,
+          "warm_ns": 37017477,
+          "rows": 1000,
+          "schema": "Schema([('outer', Int64), ('out', List(Float64))])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-groups_1000x64-lin_reg_fill_f64-main_control.arrow",
+          "samples_ns": [
+            52694727.0,
+            38678732.0,
+            39568773.0,
+            38099379.0,
+            38177189.0,
+            40127158.0,
+            38815674.0,
+            37991449.0,
+            37754205.0
+          ],
+          "median_ms": 38.678732,
+          "min_ms": 37.754205,
+          "max_ms": 52.694727
+        }
+      },
+      "comparisons": {
+        "pypi_014": "equivalent",
+        "main_control": "equivalent"
+      },
+      "loops": 1
+    },
+    {
+      "profile": "large",
+      "operation": "chi2",
+      "builds": {
+        "eager": {
+          "ok": true,
+          "warm_ns": 3930416,
+          "rows": 1,
+          "schema": "Schema([('statistic', Float64), ('pvalue', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-large-chi2-eager.arrow",
+          "samples_ns": [
+            8700053.333333334,
+            9597741.666666666,
+            5343969.333333333,
+            9699463.666666666,
+            6728223.0,
+            8417160.666666666,
+            8369767.333333333,
+            3854817.6666666665,
+            3411625.0
+          ],
+          "median_ms": 8.369767333333334,
+          "min_ms": 3.411625,
+          "max_ms": 9.699463666666666
+        },
+        "pypi_014": {
+          "ok": true,
+          "warm_ns": 3417302,
+          "rows": 1,
+          "schema": "Schema([('statistic', Float64), ('pvalue', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-large-chi2-pypi_014.arrow",
+          "samples_ns": [
+            5672068.666666667,
+            4644441.0,
+            8388508.333333333,
+            6495071.666666667,
+            5348198.333333333,
+            12225818.0,
+            5643327.333333333,
+            5455845.666666667,
+            3611629.3333333335
+          ],
+          "median_ms": 5.643327333333333,
+          "min_ms": 3.6116293333333336,
+          "max_ms": 12.225818
+        },
+        "main_control": {
+          "ok": true,
+          "warm_ns": 3479610,
+          "rows": 1,
+          "schema": "Schema([('statistic', Float64), ('pvalue', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-large-chi2-main_control.arrow",
+          "samples_ns": [
+            11479046.0,
+            8112700.0,
+            4636586.333333333,
+            10759897.666666666,
+            5254345.666666667,
+            9835334.666666666,
+            12068061.333333334,
+            7198213.0,
+            3907256.3333333335
+          ],
+          "median_ms": 8.1127,
+          "min_ms": 3.9072563333333337,
+          "max_ms": 12.068061333333334
+        }
+      },
+      "comparisons": {
+        "pypi_014": "equivalent",
+        "main_control": "equivalent"
+      },
+      "loops": 3
+    },
+    {
+      "profile": "groups_1000x64",
+      "operation": "chi2",
+      "builds": {
+        "pypi_014": {
+          "ok": true,
+          "warm_ns": 158716373,
+          "rows": 1000,
+          "schema": "Schema([('outer', Int64), ('statistic', Float64), ('pvalue', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-groups_1000x64-chi2-pypi_014.arrow",
+          "samples_ns": [
+            156197208.0,
+            155745066.0,
+            157077025.0,
+            152895259.0,
+            160319604.0,
+            156122245.0,
+            156859367.0,
+            157335764.0,
+            156299514.0
+          ],
+          "median_ms": 156.299514,
+          "min_ms": 152.895259,
+          "max_ms": 160.319604
+        },
+        "main_control": {
+          "ok": true,
+          "warm_ns": 162590141,
+          "rows": 1000,
+          "schema": "Schema([('outer', Int64), ('statistic', Float64), ('pvalue', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-groups_1000x64-chi2-main_control.arrow",
+          "samples_ns": [
+            158280702.0,
+            162982004.0,
+            163039515.0,
+            161222133.0,
+            158452445.0,
+            159469137.0,
+            156335779.0,
+            161728538.0,
+            161579782.0
+          ],
+          "median_ms": 161.222133,
+          "min_ms": 156.335779,
+          "max_ms": 163.039515
+        },
+        "eager": {
+          "ok": true,
+          "warm_ns": 53653702,
+          "rows": 1000,
+          "schema": "Schema([('outer', Int64), ('statistic', Float64), ('pvalue', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-groups_1000x64-chi2-eager.arrow",
+          "samples_ns": [
+            54294382.0,
+            55826108.0,
+            55447589.0,
+            55086495.0,
+            54518616.0,
+            56593648.0,
+            55580150.0,
+            56306728.0,
+            55124282.0
+          ],
+          "median_ms": 55.447589,
+          "min_ms": 54.294382,
+          "max_ms": 56.593648
+        }
+      },
+      "comparisons": {
+        "pypi_014": "equivalent",
+        "main_control": "equivalent"
+      },
+      "loops": 1
+    },
+    {
+      "profile": "groups_1000x64",
+      "operation": "conditional_entropy",
+      "builds": {
+        "pypi_014": {
+          "ok": true,
+          "warm_ns": 82005833,
+          "rows": 1000,
+          "schema": "Schema([('outer', Int64), ('out', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-groups_1000x64-conditional_entropy-pypi_014.arrow",
+          "samples_ns": [
+            83650417.0,
+            82899564.0,
+            83277410.0,
+            81120032.0,
+            83382303.0,
+            82493507.0,
+            82782866.0,
+            83478055.0,
+            83466664.0
+          ],
+          "median_ms": 83.27741,
+          "min_ms": 81.120032,
+          "max_ms": 83.650417
+        },
+        "eager": {
+          "ok": true,
+          "warm_ns": 16642988,
+          "rows": 1000,
+          "schema": "Schema([('outer', Int64), ('out', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-groups_1000x64-conditional_entropy-eager.arrow",
+          "samples_ns": [
+            17357525.0,
+            17145890.0,
+            17266639.0,
+            16907111.0,
+            16437754.0,
+            17035836.0,
+            16928771.0,
+            17419513.0,
+            17425283.0
+          ],
+          "median_ms": 17.14589,
+          "min_ms": 16.437754,
+          "max_ms": 17.425283
+        },
+        "main_control": {
+          "ok": true,
+          "warm_ns": 83279353,
+          "rows": 1000,
+          "schema": "Schema([('outer', Int64), ('out', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-groups_1000x64-conditional_entropy-main_control.arrow",
+          "samples_ns": [
+            86204497.0,
+            83528888.0,
+            86675513.0,
+            84170063.0,
+            83513904.0,
+            86001453.0,
+            83419221.0,
+            85605075.0,
+            86328559.0
+          ],
+          "median_ms": 85.605075,
+          "min_ms": 83.419221,
+          "max_ms": 86.675513
+        }
+      },
+      "comparisons": {
+        "pypi_014": "equivalent",
+        "main_control": "equivalent"
+      },
+      "loops": 1
+    },
+    {
+      "profile": "small",
+      "operation": "lin_reg_fill_f32",
+      "builds": {
+        "eager": {
+          "ok": true,
+          "warm_ns": 69184,
+          "rows": 1,
+          "schema": "Schema([('out', List(Float32))])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-small-lin_reg_fill_f32-eager.arrow",
+          "samples_ns": [
+            58041.33870967742,
+            43898.51612903226,
+            38390.290322580644,
+            53478.06451612903,
+            35680.75806451613,
+            52760.645161290326,
+            37854.032258064515,
+            37991.33870967742,
+            37489.95161290323
+          ],
+          "median_ms": 0.03839029032258064,
+          "min_ms": 0.03568075806451613,
+          "max_ms": 0.05804133870967742
+        },
+        "main_control": {
+          "ok": true,
+          "warm_ns": 129155,
+          "rows": 1,
+          "schema": "Schema([('out', List(Float32))])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-small-lin_reg_fill_f32-main_control.arrow",
+          "samples_ns": [
+            128611.96774193548,
+            100900.83870967742,
+            89761.29032258065,
+            87872.53225806452,
+            137432.67741935485,
+            197363.16129032258,
+            90724.41935483871,
+            113474.54838709677,
+            89845.19354838709
+          ],
+          "median_ms": 0.10090083870967742,
+          "min_ms": 0.08787253225806452,
+          "max_ms": 0.19736316129032258
+        },
+        "pypi_014": {
+          "ok": true,
+          "warm_ns": 163779,
+          "rows": 1,
+          "schema": "Schema([('out', List(Float32))])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-small-lin_reg_fill_f32-pypi_014.arrow",
+          "samples_ns": [
+            124457.17741935483,
+            97346.04838709677,
+            90874.03225806452,
+            94182.8870967742,
+            89756.8870967742,
+            175778.64516129033,
+            124974.6129032258,
+            105683.16129032258,
+            97615.82258064517
+          ],
+          "median_ms": 0.09761582258064516,
+          "min_ms": 0.0897568870967742,
+          "max_ms": 0.17577864516129033
+        }
+      },
+      "comparisons": {
+        "pypi_014": "equivalent",
+        "main_control": "equivalent"
+      },
+      "loops": 62
+    },
+    {
+      "profile": "large",
+      "operation": "confusion_metrics",
+      "builds": {
+        "main_control": {
+          "ok": true,
+          "warm_ns": 959415,
+          "rows": 1,
+          "schema": "Schema([('tp', Float64), ('tn', Float64), ('fp', Float64), ('fn', Float64), ('tpr', Float64), ('tnr', Float64), ('fpr', Float64), ('fnr', Float64), ('prevalence', Float64), ('prevalence_threshold', Float64), ('informedness', Float64), ('precision', Float64), ('false_omission_rate', Float64), ('plr', Float64), ('nlr', Float64), ('acc', Float64), ('balanced_accuracy', Float64), ('f1', Float64), ('folkes_mallows_index', Float64), ('mcc', Float64), ('threat_score', Float64), ('markedness', Float64), ('fdr', Float64), ('npv', Float64), ('dor', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-large-confusion_metrics-main_control.arrow",
+          "samples_ns": [
+            799610.5454545454,
+            763744.4545454546,
+            741538.5454545454,
+            733916.6363636364,
+            749549.4545454546,
+            707664.3636363636,
+            748432.8181818182,
+            753932.8181818182,
+            744592.7272727273
+          ],
+          "median_ms": 0.7484328181818183,
+          "min_ms": 0.7076643636363636,
+          "max_ms": 0.7996105454545455
+        },
+        "eager": {
+          "ok": true,
+          "warm_ns": 364474,
+          "rows": 1,
+          "schema": "Schema([('tp', Float64), ('tn', Float64), ('fp', Float64), ('fn', Float64), ('tpr', Float64), ('tnr', Float64), ('fpr', Float64), ('fnr', Float64), ('prevalence', Float64), ('prevalence_threshold', Float64), ('informedness', Float64), ('precision', Float64), ('false_omission_rate', Float64), ('plr', Float64), ('nlr', Float64), ('acc', Float64), ('balanced_accuracy', Float64), ('f1', Float64), ('folkes_mallows_index', Float64), ('mcc', Float64), ('threat_score', Float64), ('markedness', Float64), ('fdr', Float64), ('npv', Float64), ('dor', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-large-confusion_metrics-eager.arrow",
+          "samples_ns": [
+            323614.7272727273,
+            304894.1818181818,
+            313758.7272727273,
+            306275.36363636365,
+            304151.1818181818,
+            309537.8181818182,
+            300850.63636363635,
+            307077.7272727273,
+            292565.7272727273
+          ],
+          "median_ms": 0.30627536363636365,
+          "min_ms": 0.2925657272727273,
+          "max_ms": 0.3236147272727273
+        },
+        "pypi_014": {
+          "ok": true,
+          "warm_ns": 909558,
+          "rows": 1,
+          "schema": "Schema([('tp', Float64), ('tn', Float64), ('fp', Float64), ('fn', Float64), ('tpr', Float64), ('tnr', Float64), ('fpr', Float64), ('fnr', Float64), ('prevalence', Float64), ('prevalence_threshold', Float64), ('informedness', Float64), ('precision', Float64), ('false_omission_rate', Float64), ('plr', Float64), ('nlr', Float64), ('acc', Float64), ('balanced_accuracy', Float64), ('f1', Float64), ('folkes_mallows_index', Float64), ('mcc', Float64), ('threat_score', Float64), ('markedness', Float64), ('fdr', Float64), ('npv', Float64), ('dor', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-large-confusion_metrics-pypi_014.arrow",
+          "samples_ns": [
+            776152.3636363636,
+            741198.9090909091,
+            758857.8181818182,
+            753723.6363636364,
+            726199.7272727273,
+            753557.1818181818,
+            722555.8181818182,
+            747078.6363636364,
+            750137.6363636364
+          ],
+          "median_ms": 0.7501376363636364,
+          "min_ms": 0.7225558181818182,
+          "max_ms": 0.7761523636363636
+        }
+      },
+      "comparisons": {
+        "pypi_014": "equivalent",
+        "main_control": "equivalent"
+      },
+      "loops": 11
+    },
+    {
+      "profile": "groups_1000x64",
+      "operation": "confusion_metrics",
+      "builds": {
+        "main_control": {
+          "ok": true,
+          "warm_ns": 403508333,
+          "rows": 1000,
+          "schema": "Schema([('outer', Int64), ('tp', Float64), ('tn', Float64), ('fp', Float64), ('fn', Float64), ('tpr', Float64), ('tnr', Float64), ('fpr', Float64), ('fnr', Float64), ('prevalence', Float64), ('prevalence_threshold', Float64), ('informedness', Float64), ('precision', Float64), ('false_omission_rate', Float64), ('plr', Float64), ('nlr', Float64), ('acc', Float64), ('balanced_accuracy', Float64), ('f1', Float64), ('folkes_mallows_index', Float64), ('mcc', Float64), ('threat_score', Float64), ('markedness', Float64), ('fdr', Float64), ('npv', Float64), ('dor', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-groups_1000x64-confusion_metrics-main_control.arrow",
+          "samples_ns": [
+            421672079.0,
+            431146093.0,
+            399369560.0,
+            397034548.0,
+            390091953.0,
+            386446346.0,
+            389139755.0,
+            388412355.0,
+            386447274.0
+          ],
+          "median_ms": 390.091953,
+          "min_ms": 386.446346,
+          "max_ms": 431.146093
+        },
+        "pypi_014": {
+          "ok": true,
+          "warm_ns": 403707442,
+          "rows": 1000,
+          "schema": "Schema([('outer', Int64), ('tp', Float64), ('tn', Float64), ('fp', Float64), ('fn', Float64), ('tpr', Float64), ('tnr', Float64), ('fpr', Float64), ('fnr', Float64), ('prevalence', Float64), ('prevalence_threshold', Float64), ('informedness', Float64), ('precision', Float64), ('false_omission_rate', Float64), ('plr', Float64), ('nlr', Float64), ('acc', Float64), ('balanced_accuracy', Float64), ('f1', Float64), ('folkes_mallows_index', Float64), ('mcc', Float64), ('threat_score', Float64), ('markedness', Float64), ('fdr', Float64), ('npv', Float64), ('dor', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-groups_1000x64-confusion_metrics-pypi_014.arrow",
+          "samples_ns": [
+            410484487.0,
+            413043710.0,
+            400507133.0,
+            407688888.0,
+            397196597.0,
+            392441429.0,
+            401732616.0,
+            398951933.0,
+            406867310.0
+          ],
+          "median_ms": 401.732616,
+          "min_ms": 392.441429,
+          "max_ms": 413.04371
+        },
+        "eager": {
+          "ok": true,
+          "warm_ns": 34335242,
+          "rows": 1000,
+          "schema": "Schema([('outer', Int64), ('tp', Float64), ('tn', Float64), ('fp', Float64), ('fn', Float64), ('tpr', Float64), ('tnr', Float64), ('fpr', Float64), ('fnr', Float64), ('prevalence', Float64), ('prevalence_threshold', Float64), ('informedness', Float64), ('precision', Float64), ('false_omission_rate', Float64), ('plr', Float64), ('nlr', Float64), ('acc', Float64), ('balanced_accuracy', Float64), ('f1', Float64), ('folkes_mallows_index', Float64), ('mcc', Float64), ('threat_score', Float64), ('markedness', Float64), ('fdr', Float64), ('npv', Float64), ('dor', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-groups_1000x64-confusion_metrics-eager.arrow",
+          "samples_ns": [
+            34582649.0,
+            37782478.0,
+            35740910.0,
+            35068135.0,
+            35200360.0,
+            36407758.0,
+            35680629.0,
+            35412228.0,
+            36378763.0
+          ],
+          "median_ms": 35.680629,
+          "min_ms": 34.582649,
+          "max_ms": 37.782478
+        }
+      },
+      "comparisons": {
+        "pypi_014": "equivalent",
+        "main_control": "equivalent"
+      },
+      "loops": 1
+    },
+    {
+      "profile": "large",
+      "operation": "psi_discrete",
+      "builds": {
+        "main_control": {
+          "ok": true,
+          "warm_ns": 2650994,
+          "rows": 100,
+          "schema": "Schema([('baseline_category', String), ('actual_category', String), ('baseline_pct', Float64), ('actual_pct', Float64), ('psi_bin', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-large-psi_discrete-main_control.arrow",
+          "samples_ns": [
+            2600981.5,
+            2485744.25,
+            2516318.75,
+            2524777.0,
+            2612014.25,
+            2626208.75,
+            2494099.75,
+            2448660.75,
+            2497553.25
+          ],
+          "median_ms": 2.51631875,
+          "min_ms": 2.44866075,
+          "max_ms": 2.62620875
+        },
+        "pypi_014": {
+          "ok": true,
+          "warm_ns": 2484311,
+          "rows": 100,
+          "schema": "Schema([('baseline_category', String), ('actual_category', String), ('baseline_pct', Float64), ('actual_pct', Float64), ('psi_bin', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-large-psi_discrete-pypi_014.arrow",
+          "samples_ns": [
+            2472941.75,
+            2450332.75,
+            2437865.75,
+            2459301.25,
+            2597078.75,
+            2319839.75,
+            2480636.5,
+            2526026.5,
+            2424023.75
+          ],
+          "median_ms": 2.45930125,
+          "min_ms": 2.31983975,
+          "max_ms": 2.59707875
+        },
+        "eager": {
+          "ok": true,
+          "warm_ns": 2208312,
+          "rows": 100,
+          "schema": "Schema([('baseline_category', String), ('actual_category', String), ('baseline_pct', Float64), ('actual_pct', Float64), ('psi_bin', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-large-psi_discrete-eager.arrow",
+          "samples_ns": [
+            2218113.0,
+            2306433.75,
+            2279554.5,
+            2196310.5,
+            2252074.5,
+            2337701.5,
+            2236837.75,
+            2202129.75,
+            2271898.25
+          ],
+          "median_ms": 2.2520745,
+          "min_ms": 2.1963105,
+          "max_ms": 2.3377015
+        }
+      },
+      "comparisons": {
+        "pypi_014": "equivalent",
+        "main_control": "equivalent"
+      },
+      "loops": 4
+    },
+    {
+      "profile": "small",
+      "operation": "xi_corr",
+      "builds": {
+        "eager": {
+          "ok": true,
+          "warm_ns": 89436,
+          "rows": 1,
+          "schema": "Schema([('out', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-small-xi_corr-eager.arrow",
+          "samples_ns": [
+            46404.4693877551,
+            46101.551020408166,
+            43854.26530612245,
+            42458.204081632655,
+            42563.816326530614,
+            42191.897959183676,
+            42883.42857142857,
+            43420.551020408166,
+            43139.142857142855
+          ],
+          "median_ms": 0.043139142857142855,
+          "min_ms": 0.042191897959183676,
+          "max_ms": 0.0464044693877551
+        },
+        "main_control": {
+          "ok": true,
+          "warm_ns": 180797,
+          "rows": 1,
+          "schema": "Schema([('out', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-small-xi_corr-main_control.arrow",
+          "samples_ns": [
+            146017.61224489796,
+            141526.24489795917,
+            134331.8775510204,
+            136023.81632653062,
+            132376.79591836734,
+            132963.75510204083,
+            130376.24489795919,
+            135788.7142857143,
+            133191.81632653062
+          ],
+          "median_ms": 0.1343318775510204,
+          "min_ms": 0.13037624489795918,
+          "max_ms": 0.14601761224489795
+        },
+        "pypi_014": {
+          "ok": true,
+          "warm_ns": 208242,
+          "rows": 1,
+          "schema": "Schema([('out', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-small-xi_corr-pypi_014.arrow",
+          "samples_ns": [
+            145115.1224489796,
+            139113.04081632654,
+            130474.20408163265,
+            133566.5306122449,
+            132915.89795918367,
+            132307.3469387755,
+            134809.0612244898,
+            129018.44897959183,
+            138434.4081632653
+          ],
+          "median_ms": 0.1335665306122449,
+          "min_ms": 0.12901844897959183,
+          "max_ms": 0.1451151224489796
+        }
+      },
+      "comparisons": {
+        "pypi_014": "equivalent",
+        "main_control": "equivalent"
+      },
+      "loops": 49
+    },
+    {
+      "profile": "large",
+      "operation": "lin_reg_fill_f32",
+      "builds": {
+        "pypi_014": {
+          "ok": true,
+          "warm_ns": 934835,
+          "rows": 1,
+          "schema": "Schema([('out', List(Float32))])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-large-lin_reg_fill_f32-pypi_014.arrow",
+          "samples_ns": [
+            970339.0,
+            1763684.5,
+            846528.8,
+            1410806.4,
+            1376290.6,
+            1700805.6,
+            1306996.0,
+            1538108.9,
+            1207749.7
+          ],
+          "median_ms": 1.3762906000000001,
+          "min_ms": 0.8465288000000001,
+          "max_ms": 1.7636845
+        },
+        "main_control": {
+          "ok": true,
+          "warm_ns": 1104007,
+          "rows": 1,
+          "schema": "Schema([('out', List(Float32))])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-large-lin_reg_fill_f32-main_control.arrow",
+          "samples_ns": [
+            1112276.2,
+            1117300.0,
+            989219.6,
+            1323606.3,
+            1407643.3,
+            1762083.0,
+            1070087.6,
+            1772871.6,
+            877926.2
+          ],
+          "median_ms": 1.1173,
+          "min_ms": 0.8779262,
+          "max_ms": 1.7728716
+        },
+        "eager": {
+          "ok": true,
+          "warm_ns": 1022678,
+          "rows": 1,
+          "schema": "Schema([('out', List(Float32))])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-large-lin_reg_fill_f32-eager.arrow",
+          "samples_ns": [
+            901176.7,
+            1144201.4,
+            911046.3,
+            1360900.7,
+            1456426.5,
+            1817563.4,
+            991845.7,
+            1761477.1,
+            851348.6
+          ],
+          "median_ms": 1.1442013999999998,
+          "min_ms": 0.8513486,
+          "max_ms": 1.8175633999999998
+        }
+      },
+      "comparisons": {
+        "pypi_014": "equivalent",
+        "main_control": "equivalent"
+      },
+      "loops": 10
+    },
+    {
+      "profile": "small",
+      "operation": "roc_auc_tied",
+      "builds": {
+        "main_control": {
+          "ok": true,
+          "warm_ns": 371428,
+          "rows": 1,
+          "schema": "Schema([('out', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-small-roc_auc_tied-main_control.arrow",
+          "samples_ns": [
+            237098.47826086957,
+            167520.73913043478,
+            169245.30434782608,
+            161147.86956521738,
+            183182.30434782608,
+            164361.08695652173,
+            179456.65217391305,
+            170201.13043478262,
+            159470.1739130435
+          ],
+          "median_ms": 0.1692453043478261,
+          "min_ms": 0.1594701739130435,
+          "max_ms": 0.23709847826086958
+        },
+        "pypi_014": {
+          "ok": true,
+          "warm_ns": 450661,
+          "rows": 1,
+          "schema": "Schema([('out', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-small-roc_auc_tied-pypi_014.arrow",
+          "samples_ns": [
+            343283.39130434784,
+            184513.47826086957,
+            167496.39130434784,
+            172638.91304347827,
+            173195.0,
+            170499.65217391305,
+            164803.13043478262,
+            171823.34782608695,
+            180715.78260869565
+          ],
+          "median_ms": 0.17263891304347828,
+          "min_ms": 0.16480313043478262,
+          "max_ms": 0.3432833913043478
+        },
+        "eager": {
+          "ok": true,
+          "warm_ns": 115871,
+          "rows": 1,
+          "schema": "Schema([('out', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-small-roc_auc_tied-eager.arrow",
+          "samples_ns": [
+            57162.217391304344,
+            38323.086956521736,
+            36510.86956521739,
+            37045.391304347824,
+            36345.86956521739,
+            34444.17391304348,
+            35786.52173913043,
+            37002.565217391304,
+            36322.30434782609
+          ],
+          "median_ms": 0.036510869565217395,
+          "min_ms": 0.03444417391304348,
+          "max_ms": 0.057162217391304344
+        }
+      },
+      "comparisons": {
+        "pypi_014": "equivalent",
+        "main_control": "equivalent"
+      },
+      "loops": 23
+    },
+    {
+      "profile": "small",
+      "operation": "target_encode",
+      "builds": {
+        "main_control": {
+          "ok": true,
+          "warm_ns": 225174,
+          "rows": 4,
+          "schema": "Schema([('value', String), ('to', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-small-target_encode-main_control.arrow",
+          "samples_ns": [
+            180235.93333333332,
+            174942.73333333334,
+            167414.3777777778,
+            173293.24444444446,
+            170949.26666666666,
+            172931.35555555555,
+            172541.6888888889,
+            177106.97777777776,
+            173080.9111111111
+          ],
+          "median_ms": 0.17308091111111112,
+          "min_ms": 0.1674143777777778,
+          "max_ms": 0.18023593333333332
+        },
+        "pypi_014": {
+          "ok": true,
+          "warm_ns": 215369,
+          "rows": 4,
+          "schema": "Schema([('value', String), ('to', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-small-target_encode-pypi_014.arrow",
+          "samples_ns": [
+            185921.35555555555,
+            171760.2,
+            177743.48888888888,
+            173444.53333333333,
+            170799.53333333333,
+            170788.88888888888,
+            176018.0,
+            168502.44444444444,
+            175973.46666666667
+          ],
+          "median_ms": 0.17344453333333332,
+          "min_ms": 0.16850244444444443,
+          "max_ms": 0.18592135555555556
+        },
+        "eager": {
+          "ok": true,
+          "warm_ns": 64405,
+          "rows": 4,
+          "schema": "Schema([('value', String), ('to', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-small-target_encode-eager.arrow",
+          "samples_ns": [
+            43819.84444444445,
+            37759.2,
+            41119.555555555555,
+            40746.4,
+            38264.71111111111,
+            41657.75555555556,
+            42112.4,
+            45500.51111111111,
+            41509.42222222222
+          ],
+          "median_ms": 0.041509422222222224,
+          "min_ms": 0.0377592,
+          "max_ms": 0.045500511111111114
+        }
+      },
+      "comparisons": {
+        "pypi_014": "equivalent",
+        "main_control": "equivalent"
+      },
+      "loops": 45
+    },
+    {
+      "profile": "groups_1000x64",
+      "operation": "xi_corr",
+      "builds": {
+        "main_control": {
+          "ok": true,
+          "warm_ns": 64407865,
+          "rows": 1000,
+          "schema": "Schema([('outer', Int64), ('out', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-groups_1000x64-xi_corr-main_control.arrow",
+          "samples_ns": [
+            65961659.0,
+            63768037.0,
+            64086980.0,
+            65480991.0,
+            64268766.0,
+            64412156.0,
+            66428669.0,
+            65539343.0,
+            61387292.0
+          ],
+          "median_ms": 64.412156,
+          "min_ms": 61.387292,
+          "max_ms": 66.428669
+        },
+        "eager": {
+          "ok": true,
+          "warm_ns": 13760989,
+          "rows": 1000,
+          "schema": "Schema([('outer', Int64), ('out', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-groups_1000x64-xi_corr-eager.arrow",
+          "samples_ns": [
+            13826231.0,
+            13922781.0,
+            13834497.0,
+            14258529.0,
+            13938773.0,
+            14012129.0,
+            14231993.0,
+            13408088.0,
+            13255685.0
+          ],
+          "median_ms": 13.922781,
+          "min_ms": 13.255685,
+          "max_ms": 14.258529
+        },
+        "pypi_014": {
+          "ok": true,
+          "warm_ns": 65372515,
+          "rows": 1000,
+          "schema": "Schema([('outer', Int64), ('out', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-groups_1000x64-xi_corr-pypi_014.arrow",
+          "samples_ns": [
+            65440581.0,
+            65569195.0,
+            65364109.0,
+            67451145.0,
+            67319052.0,
+            69902354.0,
+            67880043.0,
+            69510662.0,
+            62430220.0
+          ],
+          "median_ms": 67.319052,
+          "min_ms": 62.43022,
+          "max_ms": 69.902354
+        }
+      },
+      "comparisons": {
+        "pypi_014": "equivalent",
+        "main_control": "equivalent"
+      },
+      "loops": 1
+    },
+    {
+      "profile": "small",
+      "operation": "woe",
+      "builds": {
+        "main_control": {
+          "ok": true,
+          "warm_ns": 568502,
+          "rows": 4,
+          "schema": "Schema([('value', String), ('woe', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-small-woe-main_control.arrow",
+          "samples_ns": [
+            216408.94444444444,
+            215350.55555555556,
+            384166.3888888889,
+            201903.05555555556,
+            183891.94444444444,
+            164834.66666666666,
+            163975.94444444444,
+            170281.05555555556,
+            171168.38888888888
+          ],
+          "median_ms": 0.18389194444444443,
+          "min_ms": 0.16397594444444444,
+          "max_ms": 0.3841663888888889
+        },
+        "eager": {
+          "ok": true,
+          "warm_ns": 109398,
+          "rows": 4,
+          "schema": "Schema([('value', String), ('woe', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-small-woe-eager.arrow",
+          "samples_ns": [
+            44281.27777777778,
+            48248.0,
+            84285.88888888889,
+            74572.88888888889,
+            47467.88888888889,
+            38498.61111111111,
+            38794.944444444445,
+            41281.22222222222,
+            49425.166666666664
+          ],
+          "median_ms": 0.04746788888888889,
+          "min_ms": 0.03849861111111111,
+          "max_ms": 0.0842858888888889
+        },
+        "pypi_014": {
+          "ok": true,
+          "warm_ns": 297793,
+          "rows": 4,
+          "schema": "Schema([('value', String), ('woe', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-small-woe-pypi_014.arrow",
+          "samples_ns": [
+            286285.94444444444,
+            190802.38888888888,
+            304909.1666666667,
+            227357.27777777778,
+            169294.88888888888,
+            165340.55555555556,
+            161926.77777777778,
+            160887.94444444444,
+            169437.33333333334
+          ],
+          "median_ms": 0.16943733333333336,
+          "min_ms": 0.16088794444444443,
+          "max_ms": 0.3049091666666667
+        }
+      },
+      "comparisons": {
+        "pypi_014": "equivalent",
+        "main_control": "equivalent"
+      },
+      "loops": 18
+    },
+    {
+      "profile": "small",
+      "operation": "chi2_full",
+      "builds": {
+        "main_control": {
+          "ok": true,
+          "warm_ns": 398755,
+          "rows": 20,
+          "schema": "Schema([('statistic', Float64), ('pvalue', Float64), ('dof', UInt32), ('category', String), ('secondary', Int64), ('E[freq]', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-small-chi2_full-main_control.arrow",
+          "samples_ns": [
+            410302.13333333336,
+            369747.13333333336,
+            402105.4,
+            399213.5333333333,
+            386786.73333333334,
+            379924.6,
+            374157.2,
+            380065.86666666664,
+            359449.4666666667
+          ],
+          "median_ms": 0.38006586666666664,
+          "min_ms": 0.35944946666666666,
+          "max_ms": 0.4103021333333334
+        },
+        "pypi_014": {
+          "ok": true,
+          "warm_ns": 706866,
+          "rows": 20,
+          "schema": "Schema([('statistic', Float64), ('pvalue', Float64), ('dof', UInt32), ('category', String), ('secondary', Int64), ('E[freq]', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-small-chi2_full-pypi_014.arrow",
+          "samples_ns": [
+            645232.2,
+            388404.2,
+            409521.26666666666,
+            369561.3333333333,
+            375998.73333333334,
+            351213.4,
+            364143.6,
+            370948.5333333333,
+            375579.26666666666
+          ],
+          "median_ms": 0.3755792666666667,
+          "min_ms": 0.3512134,
+          "max_ms": 0.6452321999999999
+        },
+        "eager": {
+          "ok": true,
+          "warm_ns": 129019,
+          "rows": 20,
+          "schema": "Schema([('statistic', Float64), ('pvalue', Float64), ('dof', UInt32), ('category', String), ('secondary', Int64), ('E[freq]', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-small-chi2_full-eager.arrow",
+          "samples_ns": [
+            108318.06666666667,
+            110642.6,
+            106825.33333333333,
+            106757.86666666667,
+            103162.33333333333,
+            98512.0,
+            104220.93333333333,
+            84807.66666666667,
+            108223.33333333333
+          ],
+          "median_ms": 0.10675786666666667,
+          "min_ms": 0.08480766666666667,
+          "max_ms": 0.11064260000000001
+        }
+      },
+      "comparisons": {
+        "pypi_014": "equivalent",
+        "main_control": "equivalent"
+      },
+      "loops": 15
+    },
+    {
+      "profile": "large",
+      "operation": "kendall_tau",
+      "builds": {
+        "pypi_014": {
+          "ok": true,
+          "warm_ns": 15789252,
+          "rows": 1,
+          "schema": "Schema([('out', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-large-kendall_tau-pypi_014.arrow",
+          "samples_ns": [
+            30161126.0,
+            17267729.0,
+            33344039.0,
+            16622470.0,
+            15280288.0,
+            24002703.0,
+            20793435.0,
+            14971875.0,
+            19030454.0
+          ],
+          "median_ms": 19.030454,
+          "min_ms": 14.971875,
+          "max_ms": 33.344039
+        },
+        "main_control": {
+          "ok": true,
+          "warm_ns": 15219944,
+          "rows": 1,
+          "schema": "Schema([('out', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-large-kendall_tau-main_control.arrow",
+          "samples_ns": [
+            20715784.0,
+            24996184.0,
+            30208711.0,
+            25699787.0,
+            18269043.0,
+            19783103.0,
+            15487933.0,
+            20172100.0,
+            15321080.0
+          ],
+          "median_ms": 20.1721,
+          "min_ms": 15.32108,
+          "max_ms": 30.208711
+        },
+        "eager": {
+          "ok": true,
+          "warm_ns": 14882090,
+          "rows": 1,
+          "schema": "Schema([('out', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-large-kendall_tau-eager.arrow",
+          "samples_ns": [
+            22702238.0,
+            30081739.0,
+            24617567.0,
+            28195303.0,
+            18473943.0,
+            23005498.0,
+            19655089.0,
+            19075251.0,
+            18427306.0
+          ],
+          "median_ms": 22.702238,
+          "min_ms": 18.427306,
+          "max_ms": 30.081739
+        }
+      },
+      "comparisons": {
+        "pypi_014": "equivalent",
+        "main_control": "equivalent"
+      },
+      "loops": 1
+    },
+    {
+      "profile": "large",
+      "operation": "binary_metrics",
+      "builds": {
+        "eager": {
+          "ok": true,
+          "warm_ns": 1290040,
+          "rows": 1,
+          "schema": "Schema([('precision', Float64), ('recall', Float64), ('f', Float64), ('avg_precision', Float64), ('roc_auc', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-large-binary_metrics-eager.arrow",
+          "samples_ns": [
+            2126226.6,
+            926371.6,
+            1021206.8,
+            1021311.8,
+            943003.8,
+            1016927.8,
+            970626.6,
+            1006316.2,
+            1021631.4
+          ],
+          "median_ms": 1.0169278,
+          "min_ms": 0.9263716,
+          "max_ms": 2.1262266000000003
+        },
+        "pypi_014": {
+          "ok": true,
+          "warm_ns": 2362944,
+          "rows": 1,
+          "schema": "Schema([('precision', Float64), ('recall', Float64), ('f', Float64), ('avg_precision', Float64), ('roc_auc', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-large-binary_metrics-pypi_014.arrow",
+          "samples_ns": [
+            1833870.0,
+            878614.0,
+            806545.4,
+            876224.8,
+            884126.0,
+            844071.8,
+            857968.6,
+            858571.0,
+            881229.2
+          ],
+          "median_ms": 0.8762248,
+          "min_ms": 0.8065454,
+          "max_ms": 1.83387
+        },
+        "main_control": {
+          "ok": true,
+          "warm_ns": 1861772,
+          "rows": 1,
+          "schema": "Schema([('precision', Float64), ('recall', Float64), ('f', Float64), ('avg_precision', Float64), ('roc_auc', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-large-binary_metrics-main_control.arrow",
+          "samples_ns": [
+            1221178.8,
+            929805.2,
+            870628.6,
+            860655.8,
+            860377.6,
+            822497.4,
+            981191.4,
+            855557.6,
+            841250.4
+          ],
+          "median_ms": 0.8606558000000001,
+          "min_ms": 0.8224974,
+          "max_ms": 1.2211788000000001
+        }
+      },
+      "comparisons": {
+        "pypi_014": "equivalent",
+        "main_control": "equivalent"
+      },
+      "loops": 5
+    },
+    {
+      "profile": "groups_1000x64",
+      "operation": "target_encode",
+      "builds": {
+        "main_control": {
+          "ok": true,
+          "warm_ns": 97448770,
+          "rows": 1000,
+          "schema": "Schema([('outer', Int64), ('out', List(Struct({'value': String, 'to': Float64})))])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-groups_1000x64-target_encode-main_control.arrow",
+          "samples_ns": [
+            99432527.0,
+            97548138.0,
+            100168282.0,
+            97936103.0,
+            98125899.0,
+            97814524.0,
+            98358915.0,
+            101354821.0,
+            98846049.0
+          ],
+          "median_ms": 98.358915,
+          "min_ms": 97.548138,
+          "max_ms": 101.354821
+        },
+        "pypi_014": {
+          "ok": true,
+          "warm_ns": 95483226,
+          "rows": 1000,
+          "schema": "Schema([('outer', Int64), ('out', List(Struct({'value': String, 'to': Float64})))])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-groups_1000x64-target_encode-pypi_014.arrow",
+          "samples_ns": [
+            99445329.0,
+            102417298.0,
+            99586295.0,
+            100060270.0,
+            98724675.0,
+            102165845.0,
+            100779902.0,
+            102603437.0,
+            107033531.0
+          ],
+          "median_ms": 100.779902,
+          "min_ms": 98.724675,
+          "max_ms": 107.033531
+        },
+        "eager": {
+          "ok": true,
+          "warm_ns": 16823348,
+          "rows": 1000,
+          "schema": "Schema([('outer', Int64), ('out', List(Struct({'value': String, 'to': Float64})))])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-groups_1000x64-target_encode-eager.arrow",
+          "samples_ns": [
+            16956361.0,
+            17175184.0,
+            17523792.0,
+            16661707.0,
+            17670517.0,
+            17738041.0,
+            16725669.0,
+            16686872.0,
+            17051037.0
+          ],
+          "median_ms": 17.051037,
+          "min_ms": 16.661707,
+          "max_ms": 17.738041
+        }
+      },
+      "comparisons": {
+        "pypi_014": "equivalent",
+        "main_control": "equivalent"
+      },
+      "loops": 1
+    },
+    {
+      "profile": "small",
+      "operation": "kendall_tau",
+      "builds": {
+        "pypi_014": {
+          "ok": true,
+          "warm_ns": 214616,
+          "rows": 1,
+          "schema": "Schema([('out', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-small-kendall_tau-pypi_014.arrow",
+          "samples_ns": [
+            104564.70212765958,
+            99302.0,
+            99982.3829787234,
+            99546.4255319149,
+            96308.40425531915,
+            96321.27659574468,
+            95020.12765957447,
+            96158.3829787234,
+            95257.21276595745
+          ],
+          "median_ms": 0.09632127659574469,
+          "min_ms": 0.09502012765957447,
+          "max_ms": 0.10456470212765957
+        },
+        "main_control": {
+          "ok": true,
+          "warm_ns": 197666,
+          "rows": 1,
+          "schema": "Schema([('out', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-small-kendall_tau-main_control.arrow",
+          "samples_ns": [
+            101580.63829787234,
+            100128.5744680851,
+            95143.89361702128,
+            97467.87234042553,
+            95365.08510638298,
+            90769.91489361702,
+            93440.0,
+            92213.9574468085,
+            92768.4255319149
+          ],
+          "median_ms": 0.09514389361702129,
+          "min_ms": 0.09076991489361702,
+          "max_ms": 0.10158063829787234
+        },
+        "eager": {
+          "ok": true,
+          "warm_ns": 146449,
+          "rows": 1,
+          "schema": "Schema([('out', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-small-kendall_tau-eager.arrow",
+          "samples_ns": [
+            59206.89361702128,
+            59905.72340425532,
+            58035.21276595745,
+            56458.936170212764,
+            55188.31914893617,
+            55025.914893617024,
+            57007.48936170213,
+            53041.04255319149,
+            56283.48936170213
+          ],
+          "median_ms": 0.05645893617021276,
+          "min_ms": 0.05304104255319149,
+          "max_ms": 0.05990572340425532
+        }
+      },
+      "comparisons": {
+        "pypi_014": "equivalent",
+        "main_control": "equivalent"
+      },
+      "loops": 47
+    },
+    {
+      "profile": "small",
+      "operation": "iv",
+      "builds": {
+        "pypi_014": {
+          "ok": true,
+          "warm_ns": 235221,
+          "rows": 4,
+          "schema": "Schema([('value', String), ('iv', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-small-iv-pypi_014.arrow",
+          "samples_ns": [
+            178046.11627906977,
+            174027.3488372093,
+            180676.09302325582,
+            188621.3023255814,
+            181129.09302325582,
+            168543.13953488372,
+            170715.44186046513,
+            165584.11627906977,
+            167281.23255813954
+          ],
+          "median_ms": 0.1740273488372093,
+          "min_ms": 0.16558411627906977,
+          "max_ms": 0.1886213023255814
+        },
+        "eager": {
+          "ok": true,
+          "warm_ns": 69449,
+          "rows": 4,
+          "schema": "Schema([('value', String), ('iv', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-small-iv-eager.arrow",
+          "samples_ns": [
+            39811.51162790698,
+            35524.441860465115,
+            36595.441860465115,
+            41349.976744186046,
+            36375.20930232558,
+            40717.023255813954,
+            37516.20930232558,
+            37664.74418604651,
+            39014.25581395349
+          ],
+          "median_ms": 0.03766474418604651,
+          "min_ms": 0.03552444186046511,
+          "max_ms": 0.04134997674418604
+        },
+        "main_control": {
+          "ok": true,
+          "warm_ns": 210895,
+          "rows": 4,
+          "schema": "Schema([('value', String), ('iv', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-small-iv-main_control.arrow",
+          "samples_ns": [
+            175937.90697674418,
+            169835.2093023256,
+            163899.27906976745,
+            169001.11627906977,
+            182886.6511627907,
+            167401.02325581395,
+            161892.97674418605,
+            170046.41860465117,
+            166772.88372093023
+          ],
+          "median_ms": 0.16900111627906977,
+          "min_ms": 0.16189297674418604,
+          "max_ms": 0.18288665116279068
+        }
+      },
+      "comparisons": {
+        "pypi_014": "equivalent",
+        "main_control": "equivalent"
+      },
+      "loops": 43
+    },
+    {
+      "profile": "small",
+      "operation": "f_test_1",
+      "builds": {
+        "main_control": {
+          "ok": true,
+          "warm_ns": 166394,
+          "rows": 1,
+          "schema": "Schema([('statistic', Float64), ('pvalue', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-small-f_test_1-main_control.arrow",
+          "samples_ns": [
+            148697.0357142857,
+            153768.80357142858,
+            140365.60714285713,
+            159114.14285714287,
+            138677.82142857142,
+            172581.57142857142,
+            150717.85714285713,
+            139377.26785714287,
+            182543.48214285713
+          ],
+          "median_ms": 0.15071785714285713,
+          "min_ms": 0.1386778214285714,
+          "max_ms": 0.18254348214285712
+        },
+        "pypi_014": {
+          "ok": true,
+          "warm_ns": 179798,
+          "rows": 1,
+          "schema": "Schema([('statistic', Float64), ('pvalue', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-small-f_test_1-pypi_014.arrow",
+          "samples_ns": [
+            148275.48214285713,
+            158088.69642857142,
+            140588.42857142858,
+            157123.7857142857,
+            145238.60714285713,
+            159010.2142857143,
+            153233.60714285713,
+            177677.1607142857,
+            175004.7142857143
+          ],
+          "median_ms": 0.1571237857142857,
+          "min_ms": 0.1405884285714286,
+          "max_ms": 0.17767716071428571
+        },
+        "eager": {
+          "ok": true,
+          "warm_ns": 95348,
+          "rows": 1,
+          "schema": "Schema([('statistic', Float64), ('pvalue', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-small-f_test_1-eager.arrow",
+          "samples_ns": [
+            45234.78571428572,
+            40338.982142857145,
+            42330.982142857145,
+            41855.375,
+            48007.982142857145,
+            55265.83928571428,
+            46380.017857142855,
+            40760.55357142857,
+            45470.46428571428
+          ],
+          "median_ms": 0.04523478571428572,
+          "min_ms": 0.040338982142857145,
+          "max_ms": 0.05526583928571428
+        }
+      },
+      "comparisons": {
+        "pypi_014": "equivalent",
+        "main_control": "equivalent"
+      },
+      "loops": 56
+    },
+    {
+      "profile": "groups_1000x64",
+      "operation": "woe",
+      "builds": {
+        "main_control": {
+          "ok": true,
+          "warm_ns": 95255118,
+          "rows": 1000,
+          "schema": "Schema([('outer', Int64), ('out', List(Struct({'value': String, 'woe': Float64})))])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-groups_1000x64-woe-main_control.arrow",
+          "samples_ns": [
+            105758056.0,
+            96452330.0,
+            96526492.0,
+            95826242.0,
+            96410773.0,
+            97156468.0,
+            97107093.0,
+            94750278.0,
+            99941655.0
+          ],
+          "median_ms": 96.526492,
+          "min_ms": 94.750278,
+          "max_ms": 105.758056
+        },
+        "pypi_014": {
+          "ok": true,
+          "warm_ns": 109721977,
+          "rows": 1000,
+          "schema": "Schema([('outer', Int64), ('out', List(Struct({'value': String, 'woe': Float64})))])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-groups_1000x64-woe-pypi_014.arrow",
+          "samples_ns": [
+            111795155.0,
+            101738153.0,
+            102766681.0,
+            99998221.0,
+            116260105.0,
+            98892239.0,
+            100050243.0,
+            96308514.0,
+            99455228.0
+          ],
+          "median_ms": 100.050243,
+          "min_ms": 96.308514,
+          "max_ms": 116.260105
+        },
+        "eager": {
+          "ok": true,
+          "warm_ns": 15211740,
+          "rows": 1000,
+          "schema": "Schema([('outer', Int64), ('out', List(Struct({'value': String, 'woe': Float64})))])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-groups_1000x64-woe-eager.arrow",
+          "samples_ns": [
+            15556636.0,
+            17319806.0,
+            15524276.0,
+            15322622.0,
+            15352176.0,
+            16289468.0,
+            16648844.0,
+            16332926.0,
+            16209725.0
+          ],
+          "median_ms": 16.209725,
+          "min_ms": 15.322622,
+          "max_ms": 17.319806
+        }
+      },
+      "comparisons": {
+        "pypi_014": "equivalent",
+        "main_control": "equivalent"
+      },
+      "loops": 1
+    },
+    {
+      "profile": "large",
+      "operation": "chi2_full",
+      "builds": {
+        "pypi_014": {
+          "ok": true,
+          "warm_ns": 4905582,
+          "rows": 500,
+          "schema": "Schema([('statistic', Float64), ('pvalue', Float64), ('dof', UInt32), ('category', String), ('secondary', Int64), ('E[freq]', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-large-chi2_full-pypi_014.arrow",
+          "samples_ns": [
+            5629279.5,
+            6275514.0,
+            5195637.0,
+            5495770.5,
+            5206707.0,
+            5752097.0,
+            5074133.0,
+            5185989.0,
+            5422124.5
+          ],
+          "median_ms": 5.4221245,
+          "min_ms": 5.074133,
+          "max_ms": 6.275514
+        },
+        "main_control": {
+          "ok": true,
+          "warm_ns": 5088151,
+          "rows": 500,
+          "schema": "Schema([('statistic', Float64), ('pvalue', Float64), ('dof', UInt32), ('category', String), ('secondary', Int64), ('E[freq]', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-large-chi2_full-main_control.arrow",
+          "samples_ns": [
+            10237444.0,
+            5507942.5,
+            6382502.0,
+            6123852.0,
+            6813741.5,
+            5501801.0,
+            5427253.0,
+            5228428.0,
+            5327000.5
+          ],
+          "median_ms": 5.5079425,
+          "min_ms": 5.228428,
+          "max_ms": 10.237444
+        },
+        "eager": {
+          "ok": true,
+          "warm_ns": 4520627,
+          "rows": 500,
+          "schema": "Schema([('statistic', Float64), ('pvalue', Float64), ('dof', UInt32), ('category', String), ('secondary', Int64), ('E[freq]', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-large-chi2_full-eager.arrow",
+          "samples_ns": [
+            3740431.0,
+            3617682.5,
+            3367399.0,
+            3134129.0,
+            3674173.5,
+            3569978.0,
+            3481578.0,
+            3306954.0,
+            3307628.5
+          ],
+          "median_ms": 3.481578,
+          "min_ms": 3.134129,
+          "max_ms": 3.740431
+        }
+      },
+      "comparisons": {
+        "pypi_014": "equivalent",
+        "main_control": "equivalent"
+      },
+      "loops": 2
+    },
+    {
+      "profile": "large",
+      "operation": "conditional_entropy",
+      "builds": {
+        "main_control": {
+          "ok": true,
+          "warm_ns": 2938692,
+          "rows": 1,
+          "schema": "Schema([('out', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-large-conditional_entropy-main_control.arrow",
+          "samples_ns": [
+            4999719.333333333,
+            2437610.3333333335,
+            3058330.3333333335,
+            3057886.6666666665,
+            4150205.0,
+            2643526.6666666665,
+            2549164.0,
+            4930462.333333333,
+            6201267.0
+          ],
+          "median_ms": 3.0583303333333336,
+          "min_ms": 2.4376103333333337,
+          "max_ms": 6.201267
+        },
+        "eager": {
+          "ok": true,
+          "warm_ns": 3963888,
+          "rows": 1,
+          "schema": "Schema([('out', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-large-conditional_entropy-eager.arrow",
+          "samples_ns": [
+            5424759.666666667,
+            1974619.0,
+            2435659.0,
+            2316670.3333333335,
+            3068170.0,
+            1858171.6666666667,
+            1927496.6666666667,
+            5074249.0,
+            6211241.666666667
+          ],
+          "median_ms": 2.435659,
+          "min_ms": 1.8581716666666668,
+          "max_ms": 6.211241666666667
+        },
+        "pypi_014": {
+          "ok": true,
+          "warm_ns": 2687001,
+          "rows": 1,
+          "schema": "Schema([('out', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-large-conditional_entropy-pypi_014.arrow",
+          "samples_ns": [
+            3393232.0,
+            1913329.6666666667,
+            3699401.6666666665,
+            3716444.0,
+            4679529.666666667,
+            2081012.0,
+            2684898.6666666665,
+            4798459.0,
+            5458636.0
+          ],
+          "median_ms": 3.6994016666666667,
+          "min_ms": 1.9133296666666668,
+          "max_ms": 5.458636
+        }
+      },
+      "comparisons": {
+        "pypi_014": "equivalent",
+        "main_control": "equivalent"
+      },
+      "loops": 3
+    },
+    {
+      "profile": "small",
+      "operation": "f_test_8",
+      "builds": {
+        "pypi_014": {
+          "ok": true,
+          "warm_ns": 2184516,
+          "rows": 8,
+          "schema": "Schema([('statistic', Float64), ('pvalue', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-small-f_test_8-pypi_014.arrow",
+          "samples_ns": [
+            3283734.0,
+            3035756.6666666665,
+            2940235.0,
+            2516517.0,
+            2752665.0,
+            2741671.3333333335,
+            2804085.0,
+            2675213.6666666665,
+            700248.6666666666
+          ],
+          "median_ms": 2.752665,
+          "min_ms": 0.7002486666666666,
+          "max_ms": 3.283734
+        },
+        "main_control": {
+          "ok": true,
+          "warm_ns": 3656065,
+          "rows": 8,
+          "schema": "Schema([('statistic', Float64), ('pvalue', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-small-f_test_8-main_control.arrow",
+          "samples_ns": [
+            3434085.3333333335,
+            3485287.6666666665,
+            3389600.0,
+            2882391.3333333335,
+            3508613.6666666665,
+            3146156.6666666665,
+            3057083.0,
+            3047350.6666666665,
+            900400.3333333334
+          ],
+          "median_ms": 3.1461566666666667,
+          "min_ms": 0.9004003333333334,
+          "max_ms": 3.5086136666666663
+        },
+        "eager": {
+          "ok": true,
+          "warm_ns": 992144,
+          "rows": 8,
+          "schema": "Schema([('statistic', Float64), ('pvalue', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-small-f_test_8-eager.arrow",
+          "samples_ns": [
+            922132.3333333334,
+            773828.3333333334,
+            820936.6666666666,
+            734537.3333333334,
+            685825.0,
+            791464.6666666666,
+            694485.3333333334,
+            742675.0,
+            389819.6666666667
+          ],
+          "median_ms": 0.742675,
+          "min_ms": 0.3898196666666667,
+          "max_ms": 0.9221323333333333
+        }
+      },
+      "comparisons": {
+        "pypi_014": "equivalent",
+        "main_control": "equivalent"
+      },
+      "loops": 3
+    },
+    {
+      "profile": "groups_1000x64",
+      "operation": "binary_metrics",
+      "builds": {
+        "pypi_014": {
+          "ok": true,
+          "warm_ns": 111633403,
+          "rows": 1000,
+          "schema": "Schema([('outer', Int64), ('precision', Float64), ('recall', Float64), ('f', Float64), ('avg_precision', Float64), ('roc_auc', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-groups_1000x64-binary_metrics-pypi_014.arrow",
+          "samples_ns": [
+            113012467.0,
+            110488215.0,
+            109181902.0,
+            111383600.0,
+            111116486.0,
+            108377605.0,
+            113094517.0,
+            108939325.0,
+            109971385.0
+          ],
+          "median_ms": 110.488215,
+          "min_ms": 108.377605,
+          "max_ms": 113.094517
+        },
+        "eager": {
+          "ok": true,
+          "warm_ns": 21876160,
+          "rows": 1000,
+          "schema": "Schema([('outer', Int64), ('precision', Float64), ('recall', Float64), ('f', Float64), ('avg_precision', Float64), ('roc_auc', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-groups_1000x64-binary_metrics-eager.arrow",
+          "samples_ns": [
+            23703057.0,
+            22426314.0,
+            22501244.0,
+            23055276.0,
+            23822236.0,
+            22397113.0,
+            22582738.0,
+            28235531.0,
+            22732821.0
+          ],
+          "median_ms": 22.732821,
+          "min_ms": 22.397113,
+          "max_ms": 28.235531
+        },
+        "main_control": {
+          "ok": true,
+          "warm_ns": 107802057,
+          "rows": 1000,
+          "schema": "Schema([('outer', Int64), ('precision', Float64), ('recall', Float64), ('f', Float64), ('avg_precision', Float64), ('roc_auc', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-groups_1000x64-binary_metrics-main_control.arrow",
+          "samples_ns": [
+            107374330.0,
+            110956444.0,
+            107494518.0,
+            107372695.0,
+            107394168.0,
+            109369277.0,
+            107605985.0,
+            111051132.0,
+            107517556.0
+          ],
+          "median_ms": 107.517556,
+          "min_ms": 107.372695,
+          "max_ms": 111.051132
+        }
+      },
+      "comparisons": {
+        "pypi_014": "equivalent",
+        "main_control": "equivalent"
+      },
+      "loops": 1
+    },
+    {
+      "profile": "small",
+      "operation": "confusion_metrics",
+      "builds": {
+        "eager": {
+          "ok": true,
+          "warm_ns": 178071,
+          "rows": 1,
+          "schema": "Schema([('tp', Float64), ('tn', Float64), ('fp', Float64), ('fn', Float64), ('tpr', Float64), ('tnr', Float64), ('fpr', Float64), ('fnr', Float64), ('prevalence', Float64), ('prevalence_threshold', Float64), ('informedness', Float64), ('precision', Float64), ('false_omission_rate', Float64), ('plr', Float64), ('nlr', Float64), ('acc', Float64), ('balanced_accuracy', Float64), ('f1', Float64), ('folkes_mallows_index', Float64), ('mcc', Float64), ('threat_score', Float64), ('markedness', Float64), ('fdr', Float64), ('npv', Float64), ('dor', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-small-confusion_metrics-eager.arrow",
+          "samples_ns": [
+            86375.88235294117,
+            84140.17647058824,
+            84345.94117647059,
+            88322.23529411765,
+            78773.64705882352,
+            75711.4705882353,
+            81087.76470588235,
+            74658.0,
+            81078.17647058824
+          ],
+          "median_ms": 0.08108776470588235,
+          "min_ms": 0.074658,
+          "max_ms": 0.08832223529411765
+        },
+        "pypi_014": {
+          "ok": true,
+          "warm_ns": 620545,
+          "rows": 1,
+          "schema": "Schema([('tp', Float64), ('tn', Float64), ('fp', Float64), ('fn', Float64), ('tpr', Float64), ('tnr', Float64), ('fpr', Float64), ('fnr', Float64), ('prevalence', Float64), ('prevalence_threshold', Float64), ('informedness', Float64), ('precision', Float64), ('false_omission_rate', Float64), ('plr', Float64), ('nlr', Float64), ('acc', Float64), ('balanced_accuracy', Float64), ('f1', Float64), ('folkes_mallows_index', Float64), ('mcc', Float64), ('threat_score', Float64), ('markedness', Float64), ('fdr', Float64), ('npv', Float64), ('dor', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-small-confusion_metrics-pypi_014.arrow",
+          "samples_ns": [
+            568764.4705882353,
+            617488.5294117647,
+            700167.6470588235,
+            534156.2941176471,
+            500817.23529411765,
+            509705.29411764705,
+            503848.82352941175,
+            498371.82352941175,
+            508538.17647058825
+          ],
+          "median_ms": 0.5097052941176471,
+          "min_ms": 0.49837182352941173,
+          "max_ms": 0.7001676470588235
+        },
+        "main_control": {
+          "ok": true,
+          "warm_ns": 577163,
+          "rows": 1,
+          "schema": "Schema([('tp', Float64), ('tn', Float64), ('fp', Float64), ('fn', Float64), ('tpr', Float64), ('tnr', Float64), ('fpr', Float64), ('fnr', Float64), ('prevalence', Float64), ('prevalence_threshold', Float64), ('informedness', Float64), ('precision', Float64), ('false_omission_rate', Float64), ('plr', Float64), ('nlr', Float64), ('acc', Float64), ('balanced_accuracy', Float64), ('f1', Float64), ('folkes_mallows_index', Float64), ('mcc', Float64), ('threat_score', Float64), ('markedness', Float64), ('fdr', Float64), ('npv', Float64), ('dor', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-small-confusion_metrics-main_control.arrow",
+          "samples_ns": [
+            573865.5294117647,
+            655977.3529411765,
+            650702.8823529412,
+            706712.1176470588,
+            496884.17647058825,
+            491041.4705882353,
+            494905.1176470588,
+            496645.4705882353,
+            490744.1176470588
+          ],
+          "median_ms": 0.49688417647058825,
+          "min_ms": 0.4907441176470588,
+          "max_ms": 0.7067121176470588
+        }
+      },
+      "comparisons": {
+        "pypi_014": "equivalent",
+        "main_control": "equivalent"
+      },
+      "loops": 17
+    },
+    {
+      "profile": "large",
+      "operation": "woe",
+      "builds": {
+        "eager": {
+          "ok": true,
+          "warm_ns": 1157804,
+          "rows": 100,
+          "schema": "Schema([('value', String), ('woe', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-large-woe-eager.arrow",
+          "samples_ns": [
+            1215994.0,
+            1199482.125,
+            1115494.375,
+            1257776.875,
+            1119535.125,
+            1149059.625,
+            1109652.25,
+            1121872.875,
+            1178504.0
+          ],
+          "median_ms": 1.149059625,
+          "min_ms": 1.10965225,
+          "max_ms": 1.257776875
+        },
+        "pypi_014": {
+          "ok": true,
+          "warm_ns": 1332840,
+          "rows": 100,
+          "schema": "Schema([('value', String), ('woe', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-large-woe-pypi_014.arrow",
+          "samples_ns": [
+            1334395.75,
+            1273689.625,
+            1311515.75,
+            1332550.625,
+            1311405.375,
+            1265795.875,
+            1316103.5,
+            1300816.5,
+            1318662.0
+          ],
+          "median_ms": 1.31151575,
+          "min_ms": 1.265795875,
+          "max_ms": 1.33439575
+        },
+        "main_control": {
+          "ok": true,
+          "warm_ns": 1385738,
+          "rows": 100,
+          "schema": "Schema([('value', String), ('woe', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-large-woe-main_control.arrow",
+          "samples_ns": [
+            1381007.0,
+            1362424.5,
+            1300849.75,
+            1313449.375,
+            1328657.875,
+            1298797.5,
+            1284448.75,
+            1308361.875,
+            1319161.75
+          ],
+          "median_ms": 1.313449375,
+          "min_ms": 1.28444875,
+          "max_ms": 1.381007
+        }
+      },
+      "comparisons": {
+        "pypi_014": "equivalent",
+        "main_control": "equivalent"
+      },
+      "loops": 8
+    },
+    {
+      "profile": "small",
+      "operation": "roc_curve",
+      "builds": {
+        "eager": {
+          "ok": true,
+          "warm_ns": 67840,
+          "rows": 65,
+          "schema": "Schema([('threshold', Float64), ('tpr', Float64), ('fpr', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-small-roc_curve-eager.arrow",
+          "samples_ns": [
+            44801.0,
+            43811.25581395349,
+            39261.604651162794,
+            41117.348837209305,
+            40517.023255813954,
+            41625.51162790698,
+            45650.46511627907,
+            38604.93023255814,
+            43605.74418604651
+          ],
+          "median_ms": 0.04162551162790698,
+          "min_ms": 0.038604930232558135,
+          "max_ms": 0.04565046511627907
+        },
+        "pypi_014": {
+          "ok": true,
+          "warm_ns": 211824,
+          "rows": 65,
+          "schema": "Schema([('threshold', Float64), ('tpr', Float64), ('fpr', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-small-roc_curve-pypi_014.arrow",
+          "samples_ns": [
+            187676.16279069768,
+            187511.97674418605,
+            181759.41860465117,
+            179113.11627906977,
+            179962.41860465117,
+            182125.90697674418,
+            178906.93023255814,
+            225004.41860465117,
+            236516.7441860465
+          ],
+          "median_ms": 0.1821259069767442,
+          "min_ms": 0.17890693023255813,
+          "max_ms": 0.2365167441860465
+        },
+        "main_control": {
+          "ok": true,
+          "warm_ns": 235310,
+          "rows": 65,
+          "schema": "Schema([('threshold', Float64), ('tpr', Float64), ('fpr', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-small-roc_curve-main_control.arrow",
+          "samples_ns": [
+            189694.58139534883,
+            181940.3488372093,
+            182469.53488372092,
+            179072.46511627908,
+            183524.16279069768,
+            192163.0465116279,
+            178038.23255813954,
+            224606.51162790696,
+            208397.93023255814
+          ],
+          "median_ms": 0.1835241627906977,
+          "min_ms": 0.17803823255813955,
+          "max_ms": 0.22460651162790696
+        }
+      },
+      "comparisons": {
+        "pypi_014": "equivalent",
+        "main_control": "equivalent"
+      },
+      "loops": 43
+    },
+    {
+      "profile": "groups_1000x64",
+      "operation": "roc_auc_tied",
+      "builds": {
+        "eager": {
+          "ok": true,
+          "warm_ns": 15161363,
+          "rows": 1000,
+          "schema": "Schema([('outer', Int64), ('out', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-groups_1000x64-roc_auc_tied-eager.arrow",
+          "samples_ns": [
+            19575978.0,
+            14930759.0,
+            14391685.0,
+            15048184.0,
+            16160129.0,
+            14731358.0,
+            14635585.0,
+            15177236.0,
+            15128312.0
+          ],
+          "median_ms": 15.048184,
+          "min_ms": 14.391685,
+          "max_ms": 19.575978
+        },
+        "pypi_014": {
+          "ok": true,
+          "warm_ns": 100066931,
+          "rows": 1000,
+          "schema": "Schema([('outer', Int64), ('out', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-groups_1000x64-roc_auc_tied-pypi_014.arrow",
+          "samples_ns": [
+            111683782.0,
+            99480976.0,
+            99420982.0,
+            100709407.0,
+            102060530.0,
+            102221564.0,
+            99875418.0,
+            99135320.0,
+            99258891.0
+          ],
+          "median_ms": 99.875418,
+          "min_ms": 99.13532,
+          "max_ms": 111.683782
+        },
+        "main_control": {
+          "ok": true,
+          "warm_ns": 98798926,
+          "rows": 1000,
+          "schema": "Schema([('outer', Int64), ('out', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-groups_1000x64-roc_auc_tied-main_control.arrow",
+          "samples_ns": [
+            102531248.0,
+            97063735.0,
+            96815910.0,
+            97068759.0,
+            101459804.0,
+            99986509.0,
+            98075479.0,
+            97527588.0,
+            97996114.0
+          ],
+          "median_ms": 97.996114,
+          "min_ms": 96.81591,
+          "max_ms": 102.531248
+        }
+      },
+      "comparisons": {
+        "pypi_014": "equivalent",
+        "main_control": "equivalent"
+      },
+      "loops": 1
+    },
+    {
+      "profile": "small",
+      "operation": "chi2",
+      "builds": {
+        "main_control": {
+          "ok": true,
+          "warm_ns": 278490,
+          "rows": 1,
+          "schema": "Schema([('statistic', Float64), ('pvalue', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-small-chi2-main_control.arrow",
+          "samples_ns": [
+            232315.48571428572,
+            222455.94285714286,
+            228411.45714285714,
+            212491.54285714286,
+            206061.25714285715,
+            211904.2857142857,
+            220630.9714285714,
+            219513.17142857143,
+            217032.08571428573
+          ],
+          "median_ms": 0.21951317142857144,
+          "min_ms": 0.20606125714285714,
+          "max_ms": 0.23231548571428573
+        },
+        "eager": {
+          "ok": true,
+          "warm_ns": 122049,
+          "rows": 1,
+          "schema": "Schema([('statistic', Float64), ('pvalue', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-small-chi2-eager.arrow",
+          "samples_ns": [
+            90187.28571428571,
+            79055.97142857143,
+            94594.08571428571,
+            95827.4,
+            73338.77142857143,
+            73357.02857142857,
+            72326.05714285714,
+            77107.88571428572,
+            75587.37142857142
+          ],
+          "median_ms": 0.07710788571428571,
+          "min_ms": 0.07232605714285714,
+          "max_ms": 0.0958274
+        },
+        "pypi_014": {
+          "ok": true,
+          "warm_ns": 292373,
+          "rows": 1,
+          "schema": "Schema([('statistic', Float64), ('pvalue', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-small-chi2-pypi_014.arrow",
+          "samples_ns": [
+            228426.2,
+            210031.17142857143,
+            228222.91428571427,
+            223872.34285714285,
+            210233.14285714287,
+            207951.82857142857,
+            236220.6857142857,
+            212383.6,
+            212641.34285714285
+          ],
+          "median_ms": 0.21264134285714284,
+          "min_ms": 0.20795182857142858,
+          "max_ms": 0.2362206857142857
+        }
+      },
+      "comparisons": {
+        "pypi_014": "equivalent",
+        "main_control": "equivalent"
+      },
+      "loops": 35
+    },
+    {
+      "profile": "small",
+      "operation": "binary_metrics",
+      "builds": {
+        "main_control": {
+          "ok": true,
+          "warm_ns": 227970,
+          "rows": 1,
+          "schema": "Schema([('precision', Float64), ('recall', Float64), ('f', Float64), ('avg_precision', Float64), ('roc_auc', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-small-binary_metrics-main_control.arrow",
+          "samples_ns": [
+            188336.3409090909,
+            183051.43181818182,
+            182446.3409090909,
+            182019.22727272726,
+            176869.36363636365,
+            181657.54545454544,
+            188296.56818181818,
+            181260.81818181818,
+            181422.68181818182
+          ],
+          "median_ms": 0.18201922727272726,
+          "min_ms": 0.17686936363636366,
+          "max_ms": 0.1883363409090909
+        },
+        "eager": {
+          "ok": true,
+          "warm_ns": 70065,
+          "rows": 1,
+          "schema": "Schema([('precision', Float64), ('recall', Float64), ('f', Float64), ('avg_precision', Float64), ('roc_auc', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-small-binary_metrics-eager.arrow",
+          "samples_ns": [
+            50761.63636363636,
+            49780.86363636364,
+            48816.77272727273,
+            49856.181818181816,
+            49238.431818181816,
+            47314.84090909091,
+            61970.818181818184,
+            48908.88636363636,
+            49078.47727272727
+          ],
+          "median_ms": 0.04923843181818181,
+          "min_ms": 0.04731484090909091,
+          "max_ms": 0.06197081818181818
+        },
+        "pypi_014": {
+          "ok": true,
+          "warm_ns": 222623,
+          "rows": 1,
+          "schema": "Schema([('precision', Float64), ('recall', Float64), ('f', Float64), ('avg_precision', Float64), ('roc_auc', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-small-binary_metrics-pypi_014.arrow",
+          "samples_ns": [
+            186720.56818181818,
+            176255.86363636365,
+            177007.70454545456,
+            176153.56818181818,
+            179218.68181818182,
+            174081.93181818182,
+            189402.5,
+            181622.29545454544,
+            179152.06818181818
+          ],
+          "median_ms": 0.17915206818181817,
+          "min_ms": 0.17408193181818182,
+          "max_ms": 0.1894025
+        }
+      },
+      "comparisons": {
+        "pypi_014": "equivalent",
+        "main_control": "equivalent"
+      },
+      "loops": 44
+    },
+    {
+      "profile": "large",
+      "operation": "roc_auc_distinct",
+      "builds": {
+        "pypi_014": {
+          "ok": true,
+          "warm_ns": 6617824,
+          "rows": 1,
+          "schema": "Schema([('out', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-large-roc_auc_distinct-pypi_014.arrow",
+          "samples_ns": [
+            6727985.5,
+            6461295.5,
+            6762003.0,
+            6628363.0,
+            6595709.5,
+            6776013.0,
+            6587216.5,
+            6640461.5,
+            6668360.5
+          ],
+          "median_ms": 6.6404615,
+          "min_ms": 6.4612955,
+          "max_ms": 6.776013
+        },
+        "main_control": {
+          "ok": true,
+          "warm_ns": 6071233,
+          "rows": 1,
+          "schema": "Schema([('out', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-large-roc_auc_distinct-main_control.arrow",
+          "samples_ns": [
+            6516013.5,
+            6415677.5,
+            6662413.5,
+            6530565.0,
+            6996288.5,
+            6591176.0,
+            6480570.0,
+            6551178.5,
+            6662932.5
+          ],
+          "median_ms": 6.5511785,
+          "min_ms": 6.4156775,
+          "max_ms": 6.9962885
+        },
+        "eager": {
+          "ok": true,
+          "warm_ns": 4541735,
+          "rows": 1,
+          "schema": "Schema([('out', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-large-roc_auc_distinct-eager.arrow",
+          "samples_ns": [
+            4324701.5,
+            5097576.5,
+            4836831.5,
+            4700913.0,
+            4843707.0,
+            4674476.0,
+            4379436.5,
+            4777381.5,
+            4799282.5
+          ],
+          "median_ms": 4.7773815,
+          "min_ms": 4.3247015,
+          "max_ms": 5.0975765
+        }
+      },
+      "comparisons": {
+        "pypi_014": "equivalent",
+        "main_control": "equivalent"
+      },
+      "loops": 2
+    },
+    {
+      "profile": "small",
+      "operation": "psi_numeric",
+      "builds": {
+        "eager": {
+          "ok": true,
+          "warm_ns": 232139,
+          "rows": 4,
+          "schema": "Schema([('<=', Float64), ('baseline_pct', Float64), ('actual_pct', Float64), ('psi_bin', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-small-psi_numeric-eager.arrow",
+          "samples_ns": [
+            50113.03333333333,
+            48321.6,
+            48956.86666666667,
+            47971.86666666667,
+            46533.066666666666,
+            47592.53333333333,
+            46763.53333333333,
+            51800.6,
+            47477.86666666667
+          ],
+          "median_ms": 0.04797186666666667,
+          "min_ms": 0.046533066666666664,
+          "max_ms": 0.051800599999999995
+        },
+        "main_control": {
+          "ok": true,
+          "warm_ns": 341420,
+          "rows": 4,
+          "schema": "Schema([('<=', Float64), ('baseline_pct', Float64), ('actual_pct', Float64), ('psi_bin', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-small-psi_numeric-main_control.arrow",
+          "samples_ns": [
+            131863.36666666667,
+            127832.76666666666,
+            128178.9,
+            127358.7,
+            125169.66666666667,
+            124411.36666666667,
+            122395.96666666666,
+            124393.43333333333,
+            128995.0
+          ],
+          "median_ms": 0.1273587,
+          "min_ms": 0.12239596666666666,
+          "max_ms": 0.13186336666666668
+        },
+        "pypi_014": {
+          "ok": true,
+          "warm_ns": 326206,
+          "rows": 4,
+          "schema": "Schema([('<=', Float64), ('baseline_pct', Float64), ('actual_pct', Float64), ('psi_bin', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-small-psi_numeric-pypi_014.arrow",
+          "samples_ns": [
+            135197.66666666666,
+            129211.53333333334,
+            129053.16666666667,
+            128804.56666666667,
+            126336.93333333333,
+            125008.86666666667,
+            126396.13333333333,
+            143250.43333333332,
+            129836.56666666667
+          ],
+          "median_ms": 0.12905316666666666,
+          "min_ms": 0.12500886666666666,
+          "max_ms": 0.14325043333333332
+        }
+      },
+      "comparisons": {
+        "pypi_014": "equivalent",
+        "main_control": "equivalent"
+      },
+      "loops": 30
+    },
+    {
+      "profile": "large",
+      "operation": "lin_reg_fill_f64",
+      "builds": {
+        "pypi_014": {
+          "ok": true,
+          "warm_ns": 562585,
+          "rows": 1,
+          "schema": "Schema([('out', List(Float64))])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-large-lin_reg_fill_f64-pypi_014.arrow",
+          "samples_ns": [
+            518549.5,
+            543645.6428571428,
+            576726.3571428572,
+            528320.7857142857,
+            526141.3571428572,
+            540096.0714285715,
+            542782.3571428572,
+            514672.35714285716,
+            435746.85714285716
+          ],
+          "median_ms": 0.5283207857142856,
+          "min_ms": 0.43574685714285716,
+          "max_ms": 0.5767263571428571
+        },
+        "eager": {
+          "ok": true,
+          "warm_ns": 718468,
+          "rows": 1,
+          "schema": "Schema([('out', List(Float64))])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-large-lin_reg_fill_f64-eager.arrow",
+          "samples_ns": [
+            620503.0,
+            549910.5,
+            603809.3571428572,
+            619156.4285714285,
+            535948.9285714285,
+            631011.4285714285,
+            588191.5714285715,
+            587894.8571428572,
+            591387.8571428572
+          ],
+          "median_ms": 0.5913878571428571,
+          "min_ms": 0.5359489285714285,
+          "max_ms": 0.6310114285714286
+        },
+        "main_control": {
+          "ok": true,
+          "warm_ns": 623083,
+          "rows": 1,
+          "schema": "Schema([('out', List(Float64))])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-large-lin_reg_fill_f64-main_control.arrow",
+          "samples_ns": [
+            516047.28571428574,
+            593857.7142857143,
+            525137.9285714285,
+            562222.2142857143,
+            581649.2857142857,
+            495278.0714285714,
+            509531.71428571426,
+            525865.3571428572,
+            536249.0714285715
+          ],
+          "median_ms": 0.5258653571428572,
+          "min_ms": 0.49527807142857144,
+          "max_ms": 0.5938577142857143
+        }
+      },
+      "comparisons": {
+        "pypi_014": "equivalent",
+        "main_control": "equivalent"
+      },
+      "loops": 14
+    },
+    {
+      "profile": "large",
+      "operation": "roc_curve",
+      "builds": {
+        "main_control": {
+          "ok": true,
+          "warm_ns": 6566468,
+          "rows": 100001,
+          "schema": "Schema([('threshold', Float64), ('tpr', Float64), ('fpr', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-large-roc_curve-main_control.arrow",
+          "samples_ns": [
+            6935412.0,
+            6653179.0,
+            6767875.0,
+            6544754.5,
+            6422351.0,
+            6507485.5,
+            6454074.5,
+            6418592.0,
+            6423009.0
+          ],
+          "median_ms": 6.5074855,
+          "min_ms": 6.418592,
+          "max_ms": 6.935412
+        },
+        "eager": {
+          "ok": true,
+          "warm_ns": 4314493,
+          "rows": 100001,
+          "schema": "Schema([('threshold', Float64), ('tpr', Float64), ('fpr', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-large-roc_curve-eager.arrow",
+          "samples_ns": [
+            4984593.0,
+            4667801.5,
+            4453867.0,
+            4954110.5,
+            4688936.5,
+            4906808.5,
+            4817533.0,
+            4528479.5,
+            4639815.5
+          ],
+          "median_ms": 4.6889365,
+          "min_ms": 4.453867,
+          "max_ms": 4.984593
+        },
+        "pypi_014": {
+          "ok": true,
+          "warm_ns": 7083796,
+          "rows": 100001,
+          "schema": "Schema([('threshold', Float64), ('tpr', Float64), ('fpr', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-large-roc_curve-pypi_014.arrow",
+          "samples_ns": [
+            7061370.0,
+            6497227.0,
+            6427426.0,
+            6692519.0,
+            6706162.5,
+            6672557.5,
+            6498200.5,
+            6482260.5,
+            6616919.5
+          ],
+          "median_ms": 6.6169195,
+          "min_ms": 6.427426,
+          "max_ms": 7.06137
+        }
+      },
+      "comparisons": {
+        "pypi_014": "equivalent",
+        "main_control": "equivalent"
+      },
+      "loops": 2
+    },
+    {
+      "profile": "large",
+      "operation": "xi_corr",
+      "builds": {
+        "eager": {
+          "ok": true,
+          "warm_ns": 10680104,
+          "rows": 1,
+          "schema": "Schema([('out', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-large-xi_corr-eager.arrow",
+          "samples_ns": [
+            11763241.0,
+            11361630.0,
+            11429240.0,
+            11155789.0,
+            10648316.0,
+            11098909.0,
+            11048293.0,
+            11002436.0,
+            10727448.0
+          ],
+          "median_ms": 11.098909,
+          "min_ms": 10.648316,
+          "max_ms": 11.763241
+        },
+        "main_control": {
+          "ok": true,
+          "warm_ns": 10436252,
+          "rows": 1,
+          "schema": "Schema([('out', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-large-xi_corr-main_control.arrow",
+          "samples_ns": [
+            11569355.0,
+            11293983.0,
+            11139405.0,
+            11171350.0,
+            10897767.0,
+            10279487.0,
+            10861168.0,
+            10847482.0,
+            10894834.0
+          ],
+          "median_ms": 10.897767,
+          "min_ms": 10.279487,
+          "max_ms": 11.569355
+        },
+        "pypi_014": {
+          "ok": true,
+          "warm_ns": 10550111,
+          "rows": 1,
+          "schema": "Schema([('out', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-large-xi_corr-pypi_014.arrow",
+          "samples_ns": [
+            11205762.0,
+            11615202.0,
+            11373076.0,
+            10913420.0,
+            11019878.0,
+            10907271.0,
+            10945812.0,
+            10908171.0,
+            10861347.0
+          ],
+          "median_ms": 10.945812,
+          "min_ms": 10.861347,
+          "max_ms": 11.615202
+        }
+      },
+      "comparisons": {
+        "pypi_014": "equivalent",
+        "main_control": "equivalent"
+      },
+      "loops": 1
+    },
+    {
+      "profile": "large",
+      "operation": "f_test_8",
+      "builds": {
+        "eager": {
+          "ok": true,
+          "warm_ns": 8244362,
+          "rows": 8,
+          "schema": "Schema([('statistic', Float64), ('pvalue', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-large-f_test_8-eager.arrow",
+          "samples_ns": [
+            7277566.5,
+            7536787.0,
+            6872699.5,
+            6838677.0,
+            6796133.5,
+            6856406.0,
+            6725305.0,
+            6761916.5,
+            7190249.5
+          ],
+          "median_ms": 6.856406,
+          "min_ms": 6.725305,
+          "max_ms": 7.536787
+        },
+        "pypi_014": {
+          "ok": true,
+          "warm_ns": 7140253,
+          "rows": 8,
+          "schema": "Schema([('statistic', Float64), ('pvalue', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-large-f_test_8-pypi_014.arrow",
+          "samples_ns": [
+            7780416.5,
+            7668318.5,
+            7458270.5,
+            7903874.5,
+            7640075.0,
+            7512978.5,
+            7365373.0,
+            7383137.0,
+            6741664.0
+          ],
+          "median_ms": 7.5129785,
+          "min_ms": 6.741664,
+          "max_ms": 7.9038745
+        },
+        "main_control": {
+          "ok": true,
+          "warm_ns": 7468823,
+          "rows": 8,
+          "schema": "Schema([('statistic', Float64), ('pvalue', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-large-f_test_8-main_control.arrow",
+          "samples_ns": [
+            7287980.5,
+            7183096.5,
+            7193285.5,
+            7551657.0,
+            7127072.5,
+            6589413.0,
+            7171087.5,
+            7025833.0,
+            7429661.0
+          ],
+          "median_ms": 7.1830965,
+          "min_ms": 6.589413,
+          "max_ms": 7.551657
+        }
+      },
+      "comparisons": {
+        "pypi_014": "equivalent",
+        "main_control": "equivalent"
+      },
+      "loops": 2
+    },
+    {
+      "profile": "large",
+      "operation": "kaplan_meier",
+      "builds": {
+        "main_control": {
+          "ok": true,
+          "warm_ns": 2012425,
+          "rows": 9998,
+          "schema": "Schema([('t', Float64), ('prob', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-large-kaplan_meier-main_control.arrow",
+          "samples_ns": [
+            2307743.5,
+            2331914.0,
+            2551624.0,
+            2253294.0,
+            2371965.0,
+            2354202.0,
+            2177331.0,
+            2407970.5,
+            2258897.0
+          ],
+          "median_ms": 2.331914,
+          "min_ms": 2.177331,
+          "max_ms": 2.551624
+        },
+        "eager": {
+          "ok": true,
+          "warm_ns": 5075549,
+          "rows": 9998,
+          "schema": "Schema([('t', Float64), ('prob', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-large-kaplan_meier-eager.arrow",
+          "samples_ns": [
+            5123927.5,
+            4785605.0,
+            4921871.5,
+            4733692.0,
+            4649111.0,
+            4612587.0,
+            5205446.0,
+            4796778.5,
+            4725877.5
+          ],
+          "median_ms": 4.785605,
+          "min_ms": 4.612587,
+          "max_ms": 5.205446
+        },
+        "pypi_014": {
+          "ok": true,
+          "warm_ns": 2278506,
+          "rows": 9998,
+          "schema": "Schema([('t', Float64), ('prob', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-large-kaplan_meier-pypi_014.arrow",
+          "samples_ns": [
+            2172501.5,
+            2299789.0,
+            2248166.5,
+            2392060.5,
+            2373745.0,
+            2325883.0,
+            2354876.5,
+            2266847.0,
+            2266233.0
+          ],
+          "median_ms": 2.299789,
+          "min_ms": 2.1725015,
+          "max_ms": 2.3920605
+        }
+      },
+      "comparisons": {
+        "pypi_014": "equivalent",
+        "main_control": "equivalent"
+      },
+      "loops": 2
+    },
+    {
+      "profile": "groups_1000x64",
+      "operation": "lin_reg_fill_f32",
+      "builds": {
+        "pypi_014": {
+          "ok": true,
+          "warm_ns": 38728305,
+          "rows": 1000,
+          "schema": "Schema([('outer', Int64), ('out', List(Float32))])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-groups_1000x64-lin_reg_fill_f32-pypi_014.arrow",
+          "samples_ns": [
+            40910101.0,
+            40565174.0,
+            38722996.0,
+            40351028.0,
+            38323208.0,
+            39315105.0,
+            40764413.0,
+            39693759.0,
+            40419215.0
+          ],
+          "median_ms": 40.351028,
+          "min_ms": 38.323208,
+          "max_ms": 40.910101
+        },
+        "main_control": {
+          "ok": true,
+          "warm_ns": 37699911,
+          "rows": 1000,
+          "schema": "Schema([('outer', Int64), ('out', List(Float32))])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-groups_1000x64-lin_reg_fill_f32-main_control.arrow",
+          "samples_ns": [
+            40458126.0,
+            37916336.0,
+            39991738.0,
+            37793242.0,
+            40308029.0,
+            40445496.0,
+            38431882.0,
+            40006226.0,
+            39369467.0
+          ],
+          "median_ms": 39.991738,
+          "min_ms": 37.793242,
+          "max_ms": 40.458126
+        },
+        "eager": {
+          "ok": true,
+          "warm_ns": 12350689,
+          "rows": 1000,
+          "schema": "Schema([('outer', Int64), ('out', List(Float32))])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-groups_1000x64-lin_reg_fill_f32-eager.arrow",
+          "samples_ns": [
+            12881366.0,
+            13282242.0,
+            12704801.0,
+            12839238.0,
+            12561708.0,
+            12279110.0,
+            12928418.0,
+            12750326.0,
+            12848745.0
+          ],
+          "median_ms": 12.839238,
+          "min_ms": 12.27911,
+          "max_ms": 13.282242
+        }
+      },
+      "comparisons": {
+        "pypi_014": "equivalent",
+        "main_control": "equivalent"
+      },
+      "loops": 1
+    },
+    {
+      "profile": "large",
+      "operation": "f_test_1",
+      "builds": {
+        "pypi_014": {
+          "ok": true,
+          "warm_ns": 2197729,
+          "rows": 1,
+          "schema": "Schema([('statistic', Float64), ('pvalue', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-large-f_test_1-pypi_014.arrow",
+          "samples_ns": [
+            5551961.666666667,
+            2379300.3333333335,
+            2566222.0,
+            2231775.6666666665,
+            2166004.0,
+            1937935.3333333333,
+            1953015.6666666667,
+            1963088.3333333333,
+            1973258.6666666667
+          ],
+          "median_ms": 2.166004,
+          "min_ms": 1.9379353333333333,
+          "max_ms": 5.551961666666667
+        },
+        "main_control": {
+          "ok": true,
+          "warm_ns": 3415475,
+          "rows": 1,
+          "schema": "Schema([('statistic', Float64), ('pvalue', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-large-f_test_1-main_control.arrow",
+          "samples_ns": [
+            3258837.3333333335,
+            2269835.3333333335,
+            2185657.3333333335,
+            2097699.0,
+            2005170.0,
+            2096587.6666666667,
+            2018406.0,
+            2057457.6666666667,
+            2051557.6666666667
+          ],
+          "median_ms": 2.0965876666666667,
+          "min_ms": 2.00517,
+          "max_ms": 3.2588373333333336
+        },
+        "eager": {
+          "ok": true,
+          "warm_ns": 3252283,
+          "rows": 1,
+          "schema": "Schema([('statistic', Float64), ('pvalue', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-large-f_test_1-eager.arrow",
+          "samples_ns": [
+            4196617.666666667,
+            1877881.6666666667,
+            2149533.0,
+            1806785.0,
+            1712823.6666666667,
+            1790960.6666666667,
+            1825496.3333333333,
+            1696300.6666666667,
+            1816250.3333333333
+          ],
+          "median_ms": 1.8162503333333333,
+          "min_ms": 1.6963006666666667,
+          "max_ms": 4.196617666666667
+        }
+      },
+      "comparisons": {
+        "pypi_014": "equivalent",
+        "main_control": "equivalent"
+      },
+      "loops": 3
+    },
+    {
+      "profile": "groups_1000x64",
+      "operation": "f_test_1",
+      "builds": {
+        "eager": {
+          "ok": true,
+          "warm_ns": 21327162,
+          "rows": 1000,
+          "schema": "Schema([('outer', Int64), ('statistic', Float64), ('pvalue', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-groups_1000x64-f_test_1-eager.arrow",
+          "samples_ns": [
+            22705760.0,
+            23238442.0,
+            22004733.0,
+            21886767.0,
+            22348590.0,
+            22176421.0,
+            21807074.0,
+            22180667.0,
+            23028774.0
+          ],
+          "median_ms": 22.180667,
+          "min_ms": 21.807074,
+          "max_ms": 23.238442
+        },
+        "pypi_014": {
+          "ok": true,
+          "warm_ns": 90008016,
+          "rows": 1000,
+          "schema": "Schema([('outer', Int64), ('statistic', Float64), ('pvalue', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-groups_1000x64-f_test_1-pypi_014.arrow",
+          "samples_ns": [
+            90301974.0,
+            91826452.0,
+            89316482.0,
+            90093422.0,
+            89309793.0,
+            90037975.0,
+            89356319.0,
+            90429456.0,
+            89760297.0
+          ],
+          "median_ms": 90.037975,
+          "min_ms": 89.309793,
+          "max_ms": 91.826452
+        },
+        "main_control": {
+          "ok": true,
+          "warm_ns": 86589569,
+          "rows": 1000,
+          "schema": "Schema([('outer', Int64), ('statistic', Float64), ('pvalue', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-groups_1000x64-f_test_1-main_control.arrow",
+          "samples_ns": [
+            87780791.0,
+            87376887.0,
+            87001970.0,
+            87591151.0,
+            87804078.0,
+            88005639.0,
+            88309571.0,
+            87910805.0,
+            86583503.0
+          ],
+          "median_ms": 87.780791,
+          "min_ms": 86.583503,
+          "max_ms": 88.309571
+        }
+      },
+      "comparisons": {
+        "pypi_014": "equivalent",
+        "main_control": "equivalent"
+      },
+      "loops": 1
+    },
+    {
+      "profile": "large",
+      "operation": "roc_auc_tied",
+      "builds": {
+        "main_control": {
+          "ok": true,
+          "warm_ns": 1028949,
+          "rows": 1,
+          "schema": "Schema([('out', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-large-roc_auc_tied-main_control.arrow",
+          "samples_ns": [
+            1003345.6,
+            1022376.7,
+            1022247.6,
+            820973.1,
+            792627.1,
+            816875.7,
+            944774.5,
+            784336.2,
+            806474.7
+          ],
+          "median_ms": 0.8209731,
+          "min_ms": 0.7843361999999999,
+          "max_ms": 1.0223767
+        },
+        "eager": {
+          "ok": true,
+          "warm_ns": 1046378,
+          "rows": 1,
+          "schema": "Schema([('out', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-large-roc_auc_tied-eager.arrow",
+          "samples_ns": [
+            1141190.5,
+            1335003.5,
+            953244.8,
+            1076008.8,
+            900252.7,
+            989040.3,
+            906018.0,
+            908670.8,
+            923983.3
+          ],
+          "median_ms": 0.9532448,
+          "min_ms": 0.9002526999999999,
+          "max_ms": 1.3350035
+        },
+        "pypi_014": {
+          "ok": true,
+          "warm_ns": 952714,
+          "rows": 1,
+          "schema": "Schema([('out', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-large-roc_auc_tied-pypi_014.arrow",
+          "samples_ns": [
+            1463630.7,
+            937881.2,
+            862535.2,
+            921071.4,
+            831460.9,
+            768178.9,
+            792651.7,
+            825713.3,
+            841926.0
+          ],
+          "median_ms": 0.841926,
+          "min_ms": 0.7681789,
+          "max_ms": 1.4636307
+        }
+      },
+      "comparisons": {
+        "pypi_014": "equivalent",
+        "main_control": "equivalent"
+      },
+      "loops": 10
+    },
+    {
+      "profile": "small",
+      "operation": "lin_reg_fill_f64",
+      "builds": {
+        "main_control": {
+          "ok": true,
+          "warm_ns": 138961,
+          "rows": 1,
+          "schema": "Schema([('out', List(Float64))])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-small-lin_reg_fill_f64-main_control.arrow",
+          "samples_ns": [
+            127979.73333333334,
+            130429.98333333334,
+            76791.91666666667,
+            73651.2,
+            71254.66666666667,
+            72738.11666666667,
+            72006.86666666667,
+            71716.28333333334,
+            70688.85
+          ],
+          "median_ms": 0.07273811666666667,
+          "min_ms": 0.07068885000000001,
+          "max_ms": 0.13042998333333333
+        },
+        "eager": {
+          "ok": true,
+          "warm_ns": 83423,
+          "rows": 1,
+          "schema": "Schema([('out', List(Float64))])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-small-lin_reg_fill_f64-eager.arrow",
+          "samples_ns": [
+            37147.71666666667,
+            33849.416666666664,
+            33605.933333333334,
+            31260.866666666665,
+            32077.55,
+            31613.933333333334,
+            31693.933333333334,
+            31855.233333333334,
+            31738.116666666665
+          ],
+          "median_ms": 0.03185523333333334,
+          "min_ms": 0.031260866666666665,
+          "max_ms": 0.03714771666666667
+        },
+        "pypi_014": {
+          "ok": true,
+          "warm_ns": 167053,
+          "rows": 1,
+          "schema": "Schema([('out', List(Float64))])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-small-lin_reg_fill_f64-pypi_014.arrow",
+          "samples_ns": [
+            105652.13333333333,
+            76688.0,
+            76372.8,
+            73935.0,
+            71590.3,
+            72420.35,
+            68698.05,
+            71592.11666666667,
+            72714.06666666667
+          ],
+          "median_ms": 0.07271406666666666,
+          "min_ms": 0.06869805,
+          "max_ms": 0.10565213333333333
+        }
+      },
+      "comparisons": {
+        "pypi_014": "equivalent",
+        "main_control": "equivalent"
+      },
+      "loops": 60
+    },
+    {
+      "profile": "large",
+      "operation": "psi_numeric",
+      "builds": {
+        "main_control": {
+          "ok": true,
+          "warm_ns": 2305819,
+          "rows": 4,
+          "schema": "Schema([('<=', Float64), ('baseline_pct', Float64), ('actual_pct', Float64), ('psi_bin', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-large-psi_numeric-main_control.arrow",
+          "samples_ns": [
+            2361944.4,
+            2415465.6,
+            2315287.2,
+            2271583.6,
+            2327018.4,
+            2283847.4,
+            2313992.6,
+            2348740.2,
+            2327275.4
+          ],
+          "median_ms": 2.3270184,
+          "min_ms": 2.2715836,
+          "max_ms": 2.4154656
+        },
+        "pypi_014": {
+          "ok": true,
+          "warm_ns": 2338446,
+          "rows": 4,
+          "schema": "Schema([('<=', Float64), ('baseline_pct', Float64), ('actual_pct', Float64), ('psi_bin', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-large-psi_numeric-pypi_014.arrow",
+          "samples_ns": [
+            2382636.4,
+            2403707.8,
+            2290338.0,
+            2309532.4,
+            2321477.4,
+            2306720.6,
+            2315174.0,
+            2306748.0,
+            2327360.0
+          ],
+          "median_ms": 2.315174,
+          "min_ms": 2.290338,
+          "max_ms": 2.4037078
+        },
+        "eager": {
+          "ok": true,
+          "warm_ns": 2255629,
+          "rows": 4,
+          "schema": "Schema([('<=', Float64), ('baseline_pct', Float64), ('actual_pct', Float64), ('psi_bin', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-large-psi_numeric-eager.arrow",
+          "samples_ns": [
+            2239122.8,
+            2186950.0,
+            2163319.4,
+            2134403.4,
+            2154397.4,
+            2160341.4,
+            2167502.6,
+            2136358.6,
+            2156107.4
+          ],
+          "median_ms": 2.1603414,
+          "min_ms": 2.1344034,
+          "max_ms": 2.2391227999999996
+        }
+      },
+      "comparisons": {
+        "pypi_014": "equivalent",
+        "main_control": "equivalent"
+      },
+      "loops": 5
+    },
+    {
+      "profile": "large",
+      "operation": "target_encode",
+      "builds": {
+        "eager": {
+          "ok": true,
+          "warm_ns": 1313315,
+          "rows": 100,
+          "schema": "Schema([('value', String), ('to', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-large-target_encode-eager.arrow",
+          "samples_ns": [
+            1359180.5,
+            1281775.1666666667,
+            1270554.5,
+            1292638.1666666667,
+            1236582.1666666667,
+            1289028.1666666667,
+            1263906.6666666667,
+            1264697.3333333333,
+            1310971.6666666667
+          ],
+          "median_ms": 1.2817751666666668,
+          "min_ms": 1.2365821666666668,
+          "max_ms": 1.3591805
+        },
+        "pypi_014": {
+          "ok": true,
+          "warm_ns": 1690616,
+          "rows": 100,
+          "schema": "Schema([('value', String), ('to', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-large-target_encode-pypi_014.arrow",
+          "samples_ns": [
+            1556797.1666666667,
+            1433600.5,
+            1524601.0,
+            1426527.3333333333,
+            1530087.3333333333,
+            1430434.0,
+            1504997.1666666667,
+            1501433.6666666667,
+            1524346.0
+          ],
+          "median_ms": 1.5049971666666668,
+          "min_ms": 1.4265273333333333,
+          "max_ms": 1.5567971666666667
+        },
+        "main_control": {
+          "ok": true,
+          "warm_ns": 1738267,
+          "rows": 100,
+          "schema": "Schema([('value', String), ('to', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-large-target_encode-main_control.arrow",
+          "samples_ns": [
+            1554147.8333333333,
+            1632541.3333333333,
+            1476534.0,
+            1496820.8333333333,
+            1467515.5,
+            1578863.1666666667,
+            1469442.5,
+            1506705.0,
+            1604423.0
+          ],
+          "median_ms": 1.506705,
+          "min_ms": 1.4675155,
+          "max_ms": 1.6325413333333332
+        }
+      },
+      "comparisons": {
+        "pypi_014": "equivalent",
+        "main_control": "equivalent"
+      },
+      "loops": 6
+    },
+    {
+      "profile": "large",
+      "operation": "iv",
+      "builds": {
+        "eager": {
+          "ok": true,
+          "warm_ns": 1188346,
+          "rows": 100,
+          "schema": "Schema([('value', String), ('iv', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-large-iv-eager.arrow",
+          "samples_ns": [
+            1190289.0,
+            1126302.5714285714,
+            1106372.7142857143,
+            1114168.0,
+            1130357.4285714286,
+            1076974.0,
+            1131887.4285714286,
+            1089654.142857143,
+            1114049.7142857143
+          ],
+          "median_ms": 1.114168,
+          "min_ms": 1.076974,
+          "max_ms": 1.190289
+        },
+        "main_control": {
+          "ok": true,
+          "warm_ns": 1366684,
+          "rows": 100,
+          "schema": "Schema([('value', String), ('iv', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-large-iv-main_control.arrow",
+          "samples_ns": [
+            1514122.2857142857,
+            1409229.4285714286,
+            1315553.142857143,
+            1381364.142857143,
+            1268206.2857142857,
+            1367543.4285714286,
+            1367818.7142857143,
+            1323597.0,
+            1378781.857142857
+          ],
+          "median_ms": 1.3678187142857143,
+          "min_ms": 1.2682062857142857,
+          "max_ms": 1.5141222857142858
+        },
+        "pypi_014": {
+          "ok": true,
+          "warm_ns": 1449432,
+          "rows": 100,
+          "schema": "Schema([('value', String), ('iv', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-large-iv-pypi_014.arrow",
+          "samples_ns": [
+            1399814.2857142857,
+            1291881.142857143,
+            1316607.2857142857,
+            1275785.142857143,
+            1294505.2857142857,
+            1303793.4285714286,
+            1251904.857142857,
+            1321967.0,
+            1290487.857142857
+          ],
+          "median_ms": 1.2945052857142856,
+          "min_ms": 1.251904857142857,
+          "max_ms": 1.3998142857142857
+        }
+      },
+      "comparisons": {
+        "pypi_014": "equivalent",
+        "main_control": "equivalent"
+      },
+      "loops": 7
+    },
+    {
+      "profile": "small",
+      "operation": "conditional_entropy",
+      "builds": {
+        "eager": {
+          "ok": true,
+          "warm_ns": 82803,
+          "rows": 1,
+          "schema": "Schema([('out', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-small-conditional_entropy-eager.arrow",
+          "samples_ns": [
+            37746.88,
+            34552.04,
+            31362.18,
+            36366.04,
+            35900.68,
+            34321.6,
+            33690.46,
+            33605.44,
+            33578.1
+          ],
+          "median_ms": 0.0343216,
+          "min_ms": 0.03136218,
+          "max_ms": 0.03774688
+        },
+        "main_control": {
+          "ok": true,
+          "warm_ns": 175561,
+          "rows": 1,
+          "schema": "Schema([('out', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-small-conditional_entropy-main_control.arrow",
+          "samples_ns": [
+            147768.12,
+            137452.62,
+            137047.92,
+            146493.0,
+            142396.22,
+            140342.04,
+            135631.72,
+            134593.48,
+            133611.8
+          ],
+          "median_ms": 0.13745262,
+          "min_ms": 0.13361179999999998,
+          "max_ms": 0.14776812
+        },
+        "pypi_014": {
+          "ok": true,
+          "warm_ns": 200177,
+          "rows": 1,
+          "schema": "Schema([('out', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-small-conditional_entropy-pypi_014.arrow",
+          "samples_ns": [
+            143985.12,
+            144087.22,
+            136948.2,
+            145828.66,
+            142244.16,
+            140436.76,
+            135820.72,
+            134830.9,
+            137204.68
+          ],
+          "median_ms": 0.14043676000000002,
+          "min_ms": 0.1348309,
+          "max_ms": 0.14582866
+        }
+      },
+      "comparisons": {
+        "pypi_014": "equivalent",
+        "main_control": "equivalent"
+      },
+      "loops": 50
+    },
+    {
+      "profile": "groups_1000x64",
+      "operation": "psi_discrete",
+      "builds": {
+        "eager": {
+          "ok": true,
+          "warm_ns": 37185975,
+          "rows": 1000,
+          "schema": "Schema([('outer', Int64), ('out', List(Struct({'baseline_category': String, 'actual_category': String, 'baseline_pct': Float64, 'actual_pct': Float64, 'psi_bin': Float64})))])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-groups_1000x64-psi_discrete-eager.arrow",
+          "samples_ns": [
+            39557231.0,
+            37468665.0,
+            38527094.0,
+            39194041.0,
+            38443502.0,
+            39514379.0,
+            38417698.0,
+            37701304.0,
+            38037696.0
+          ],
+          "median_ms": 38.443502,
+          "min_ms": 37.468665,
+          "max_ms": 39.557231
+        },
+        "main_control": {
+          "ok": true,
+          "warm_ns": 112429147,
+          "rows": 1000,
+          "schema": "Schema([('outer', Int64), ('out', List(Struct({'baseline_category': String, 'actual_category': String, 'baseline_pct': Float64, 'actual_pct': Float64, 'psi_bin': Float64})))])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-groups_1000x64-psi_discrete-main_control.arrow",
+          "samples_ns": [
+            114329690.0,
+            113462055.0,
+            112449285.0,
+            112906844.0,
+            113671278.0,
+            113100045.0,
+            113418036.0,
+            115146927.0,
+            112411879.0
+          ],
+          "median_ms": 113.418036,
+          "min_ms": 112.411879,
+          "max_ms": 115.146927
+        },
+        "pypi_014": {
+          "ok": true,
+          "warm_ns": 111110609,
+          "rows": 1000,
+          "schema": "Schema([('outer', Int64), ('out', List(Struct({'baseline_category': String, 'actual_category': String, 'baseline_pct': Float64, 'actual_pct': Float64, 'psi_bin': Float64})))])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-groups_1000x64-psi_discrete-pypi_014.arrow",
+          "samples_ns": [
+            112589393.0,
+            113638573.0,
+            112712061.0,
+            113295188.0,
+            115631609.0,
+            114713141.0,
+            117516344.0,
+            114704706.0,
+            113141335.0
+          ],
+          "median_ms": 113.638573,
+          "min_ms": 112.589393,
+          "max_ms": 117.516344
+        }
+      },
+      "comparisons": {
+        "pypi_014": "DIFFERENCE: AssertionError: DataFrames are different (value mismatch for column \"baseline_pct\")\n[left]: shape: (8_000,)\nSeries: 'baseline_pct' [f64]\n[\n\t0.109375\n\t0.171875\n\t0.0625\n\t0.140625\n\t0.1875\n\t\u2026\n\t0.125\n\t0.09375\n\t0.140625\n\t0.0625\n\t0.09375\n]\n[right]: shape: (8_000,)\nSeries: 'baseline_pct' [f64]\n[\n\t0.171875\n\t0.1875\n\t0.140625\n\t0.109375\n\t0.15625\n\t\u2026\n\t0.0625\n\t0.09375\n\t0.09375\n\t0.125\n\t0.203125\n]",
+        "main_control": "DIFFERENCE: AssertionError: DataFrames are different (value mismatch for column \"baseline_pct\")\n[left]: shape: (8_000,)\nSeries: 'baseline_pct' [f64]\n[\n\t0.140625\n\t0.1875\n\t0.0625\n\t0.15625\n\t0.109375\n\t\u2026\n\t0.09375\n\t0.125\n\t0.140625\n\t0.125\n\t0.0625\n]\n[right]: shape: (8_000,)\nSeries: 'baseline_pct' [f64]\n[\n\t0.171875\n\t0.1875\n\t0.140625\n\t0.109375\n\t0.15625\n\t\u2026\n\t0.0625\n\t0.09375\n\t0.09375\n\t0.125\n\t0.203125\n]"
+      },
+      "loops": 1
+    },
+    {
+      "profile": "small",
+      "operation": "roc_auc_distinct",
+      "builds": {
+        "main_control": {
+          "ok": true,
+          "warm_ns": 314079,
+          "rows": 1,
+          "schema": "Schema([('out', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-small-roc_auc_distinct-main_control.arrow",
+          "samples_ns": [
+            173942.875,
+            244005.71875,
+            182949.375,
+            167892.625,
+            162196.03125,
+            164585.5625,
+            162978.84375,
+            165092.96875,
+            165374.09375
+          ],
+          "median_ms": 0.16537409375,
+          "min_ms": 0.16219603125,
+          "max_ms": 0.24400571875
+        },
+        "eager": {
+          "ok": true,
+          "warm_ns": 88324,
+          "rows": 1,
+          "schema": "Schema([('out', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-small-roc_auc_distinct-eager.arrow",
+          "samples_ns": [
+            44073.65625,
+            52134.5,
+            39119.28125,
+            45548.5,
+            36047.78125,
+            35996.8125,
+            37077.53125,
+            37883.9375,
+            36486.65625
+          ],
+          "median_ms": 0.0378839375,
+          "min_ms": 0.0359968125,
+          "max_ms": 0.0521345
+        },
+        "pypi_014": {
+          "ok": true,
+          "warm_ns": 244225,
+          "rows": 1,
+          "schema": "Schema([('out', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-small-roc_auc_distinct-pypi_014.arrow",
+          "samples_ns": [
+            170247.0,
+            244895.0625,
+            168051.75,
+            170502.4375,
+            168585.75,
+            165458.09375,
+            166482.3125,
+            167852.03125,
+            160127.46875
+          ],
+          "median_ms": 0.16805175,
+          "min_ms": 0.16012746875,
+          "max_ms": 0.2448950625
+        }
+      },
+      "comparisons": {
+        "pypi_014": "equivalent",
+        "main_control": "equivalent"
+      },
+      "loops": 32
+    },
+    {
+      "profile": "small",
+      "operation": "psi_discrete",
+      "builds": {
+        "eager": {
+          "ok": true,
+          "warm_ns": 158494,
+          "rows": 4,
+          "schema": "Schema([('baseline_category', String), ('actual_category', String), ('baseline_pct', Float64), ('actual_pct', Float64), ('psi_bin', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-small-psi_discrete-eager.arrow",
+          "samples_ns": [
+            111751.10344827586,
+            108774.20689655172,
+            106943.75862068965,
+            99544.75862068965,
+            103764.37931034483,
+            102479.20689655172,
+            104008.0,
+            101485.86206896552,
+            103392.4827586207
+          ],
+          "median_ms": 0.10376437931034482,
+          "min_ms": 0.09954475862068965,
+          "max_ms": 0.11175110344827585
+        },
+        "main_control": {
+          "ok": true,
+          "warm_ns": 343425,
+          "rows": 4,
+          "schema": "Schema([('baseline_category', String), ('actual_category', String), ('baseline_pct', Float64), ('actual_pct', Float64), ('psi_bin', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-small-psi_discrete-main_control.arrow",
+          "samples_ns": [
+            268943.9655172414,
+            240340.62068965516,
+            222240.44827586206,
+            250470.62068965516,
+            230314.41379310345,
+            218063.72413793104,
+            246836.37931034484,
+            231393.1379310345,
+            217965.58620689655
+          ],
+          "median_ms": 0.2313931379310345,
+          "min_ms": 0.21796558620689654,
+          "max_ms": 0.26894396551724137
+        },
+        "pypi_014": {
+          "ok": true,
+          "warm_ns": 353901,
+          "rows": 4,
+          "schema": "Schema([('baseline_category', String), ('actual_category', String), ('baseline_pct', Float64), ('actual_pct', Float64), ('psi_bin', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-small-psi_discrete-pypi_014.arrow",
+          "samples_ns": [
+            282787.9310344828,
+            267263.4827586207,
+            272470.1724137931,
+            225366.1379310345,
+            225530.44827586206,
+            230300.10344827586,
+            225716.1379310345,
+            232119.3448275862,
+            227940.3448275862
+          ],
+          "median_ms": 0.23030010344827587,
+          "min_ms": 0.2253661379310345,
+          "max_ms": 0.2827879310344828
+        }
+      },
+      "comparisons": {
+        "pypi_014": "equivalent",
+        "main_control": "equivalent"
+      },
+      "loops": 29
+    },
+    {
+      "profile": "small",
+      "operation": "kaplan_meier",
+      "builds": {
+        "eager": {
+          "ok": true,
+          "warm_ns": 47988,
+          "rows": 7,
+          "schema": "Schema([('t', Float64), ('prob', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-small-kaplan_meier-eager.arrow",
+          "samples_ns": [
+            33761.25490196078,
+            31454.745098039217,
+            32348.901960784315,
+            33085.098039215685,
+            32403.019607843136,
+            32150.470588235294,
+            32348.117647058825,
+            32985.8431372549,
+            32741.333333333332
+          ],
+          "median_ms": 0.032403019607843135,
+          "min_ms": 0.031454745098039215,
+          "max_ms": 0.03376125490196078
+        },
+        "pypi_014": {
+          "ok": true,
+          "warm_ns": 180273,
+          "rows": 7,
+          "schema": "Schema([('t', Float64), ('prob', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-small-kaplan_meier-pypi_014.arrow",
+          "samples_ns": [
+            138734.568627451,
+            134488.76470588235,
+            132801.25490196078,
+            128932.98039215687,
+            136352.07843137256,
+            133797.58823529413,
+            128219.11764705883,
+            123997.37254901961,
+            128529.05882352941
+          ],
+          "median_ms": 0.1328012549019608,
+          "min_ms": 0.1239973725490196,
+          "max_ms": 0.13873456862745098
+        },
+        "main_control": {
+          "ok": true,
+          "warm_ns": 196793,
+          "rows": 7,
+          "schema": "Schema([('t', Float64), ('prob', Float64)])",
+          "result_path": "/home/zlm/Projects/polars_ds_extension/benchmarks/pds_v0.14.1_updates/internal_polars/results/outputs/t1-small-kaplan_meier-main_control.arrow",
+          "samples_ns": [
+            139874.23529411765,
+            138466.23529411765,
+            132994.27450980392,
+            129518.64705882352,
+            138582.5294117647,
+            133120.39215686274,
+            130381.05882352941,
+            130617.62745098039,
+            127053.23529411765
+          ],
+          "median_ms": 0.13299427450980392,
+          "min_ms": 0.12705323529411766,
+          "max_ms": 0.13987423529411766
+        }
+      },
+      "comparisons": {
+        "pypi_014": "equivalent",
+        "main_control": "equivalent"
+      },
+      "loops": 51
+    }
+  ],
+  "load_average_end": [
+    2.08203125,
+    5.4208984375,
+    4.07275390625
+  ]
+}
