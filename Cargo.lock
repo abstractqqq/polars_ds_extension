@@ -2010,7 +2010,6 @@ dependencies = [
  "polars-lazy",
  "polars-ops",
  "polars-plan",
- "polars-sql",
  "polars-time",
  "polars-utils",
  "version_check",
@@ -2022,7 +2021,6 @@ version = "0.55.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c5ab55460ca2553d1a2bbaf2046998cfbbb685bc18d1e168b4367b63301eb271"
 dependencies = [
- "atoi_simd",
  "bitflags",
  "bytemuck",
  "bytes",
@@ -2035,7 +2033,6 @@ dependencies = [
  "getrandom 0.4.3",
  "half",
  "hashbrown 0.17.1",
- "itoa",
  "lz4",
  "num-traits",
  "polars-arrow-format",
@@ -2141,7 +2138,6 @@ dependencies = [
  "boxcar",
  "bytemuck",
  "chrono",
- "chrono-tz",
  "either",
  "getrandom 0.4.3",
  "hashbrown 0.17.1",
@@ -2218,12 +2214,10 @@ dependencies = [
  "polars-ops",
  "polars-plan",
  "polars-row",
- "polars-time",
  "polars-utils",
  "rand 0.10.3",
  "rayon",
  "recursive",
- "regex",
  "version_check",
 ]
 
@@ -2304,7 +2298,6 @@ dependencies = [
  "polars-ops",
  "polars-plan",
  "polars-stream",
- "polars-time",
  "polars-utils",
  "rayon",
  "version_check",
@@ -2324,7 +2317,6 @@ dependencies = [
  "polars-io",
  "polars-ops",
  "polars-plan",
- "polars-time",
  "polars-utils",
  "rayon",
  "recursive",
@@ -2359,13 +2351,9 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a3eeac77f1380bc8ba40ae9a9512911697952dfd3cfa48013f98a477e7ec6771"
 dependencies = [
  "argminmax",
- "base64 0.22.1",
  "bytemuck",
- "chrono",
- "chrono-tz",
  "either",
  "hashbrown 0.17.1",
- "hex",
  "indexmap",
  "libm",
  "memchr",
@@ -2377,14 +2365,11 @@ dependencies = [
  "polars-error",
  "polars-schema",
  "polars-utils",
- "rand 0.10.3",
  "rayon",
  "regex",
  "regex-syntax",
  "serde",
  "strum_macros",
- "unicode-normalization",
- "unicode-reverse",
  "version_check",
 ]
 
@@ -2434,8 +2419,6 @@ dependencies = [
  "blake3",
  "bytemuck",
  "bytes",
- "chrono",
- "chrono-tz",
  "digest-io",
  "either",
  "futures",
@@ -2459,7 +2442,6 @@ dependencies = [
  "pyo3",
  "rayon",
  "recursive",
- "regex",
  "serde",
  "sha2",
  "slotmap",
@@ -2495,26 +2477,6 @@ dependencies = [
  "polars-utils",
  "serde",
  "version_check",
-]
-
-[[package]]
-name = "polars-sql"
-version = "0.55.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ae4b287917a1c50b9fab9618c32d3ac8c4b18ef1c61aded55d065c97c921c793"
-dependencies = [
- "bitflags",
- "hex",
- "polars-core",
- "polars-error",
- "polars-lazy",
- "polars-ops",
- "polars-plan",
- "polars-time",
- "polars-utils",
- "regex",
- "serde",
- "sqlparser",
 ]
 
 [[package]]
@@ -2569,7 +2531,6 @@ dependencies = [
  "atoi_simd",
  "bytemuck",
  "chrono",
- "chrono-tz",
  "now",
  "num-traits",
  "polars-arrow",
@@ -2628,7 +2589,7 @@ dependencies = [
 
 [[package]]
 name = "polars_ds"
-version = "0.14.1"
+version = "0.15.0"
 dependencies = [
  "approx",
  "argmin",
@@ -3548,28 +3509,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "sqlparser"
-version = "0.62.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "13c6d1b651dc4edf07eead2a0c6c78016ce971bc2c10da5266861b13f25e7cec"
-dependencies = [
- "log",
- "recursive",
- "sqlparser_derive",
-]
-
-[[package]]
-name = "sqlparser_derive"
-version = "0.5.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a6dd45d8fc1c79299bfbb7190e42ccbbdf6a5f52e4a6ad98d92357ea965bd289"
-dependencies = [
- "proc-macro2",
- "quote",
- "syn 2.0.119",
-]
-
-[[package]]
 name = "stable_deref_trait"
 version = "1.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3977,21 +3916,6 @@ checksum = "75cd3fb03d5288b3ba9a1ee103ac7e9cbb59f0b03d64f8ddfcc04dd42758a85d"
 dependencies = [
  "tinyvec",
 ]
-
-[[package]]
-name = "unicode-reverse"
-version = "1.0.9"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4b6f4888ebc23094adfb574fdca9fdc891826287a6397d2cd28802ffd6f20c76"
-dependencies = [
- "unicode-segmentation",
-]
-
-[[package]]
-name = "unicode-segmentation"
-version = "1.13.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c6f5d3c3b1bf09027a88a6bc961fc00497d651009560b5463668dc81b0fa87a8"
 
 [[package]]
 name = "untrusted"

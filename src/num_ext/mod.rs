@@ -1,4 +1,5 @@
 mod benford;
+mod category_counts;
 mod cond_entropy;
 mod convolve;
 mod entrophies;

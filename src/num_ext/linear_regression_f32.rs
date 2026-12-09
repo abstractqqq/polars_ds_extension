@@ -80,6 +80,45 @@ fn coeff_output(_: &[Field]) -> PolarsResult<Field> {
 
 // --------------------------------------------------------------------------------------------------
 
+// Cast each column once and write directly into the column-major solver buffer.
+// This avoids allocating filled/filtered Series and then copying them again.
+fn filled_matrix_f32(
+    inputs: &[Series],
+    first_predictor: usize,
+    fill: f32,
+    mask: Option<&BooleanChunked>,
+    add_bias: bool,
+) -> PolarsResult<(Vec<f32>, usize)> {
+    let nrows = mask
+        .map(|m| m.sum().unwrap_or(0) as usize)
+        .unwrap_or(inputs[0].len());
+    let mut data = Vec::with_capacity(nrows * (inputs.len() + usize::from(add_bias)));
+    for (i, input) in inputs.iter().enumerate() {
+        let column = input.cast(&DataType::Float32)?;
+        let values = column.f32()?;
+        let missing = if i < first_predictor { f32::NAN } else { fill };
+        if let Some(mask) = mask {
+            data.extend(values.iter().zip(mask.iter()).filter_map(|(v, keep)| {
+                if keep == Some(true) {
+                    Some(v.unwrap_or(missing))
+                } else {
+                    None
+                }
+            }));
+        } else if !values.has_nulls() {
+            for chunk in values.downcast_iter() {
+                data.extend_from_slice(chunk.values());
+            }
+        } else {
+            data.extend(values.iter().map(|v| v.unwrap_or(missing)));
+        }
+    }
+    if add_bias {
+        data.extend(std::iter::repeat(1f32).take(nrows));
+    }
+    Ok((data, nrows))
+}
+
 /// Returns a vec which is a col major matrix, together with nrows, nfeatures,
 /// and a mask, where true means the row doesn't contain null
 #[inline(always)]
@@ -88,6 +127,8 @@ fn series_to_mat_for_lr_f32(
     add_bias: bool,
     null_policy: NullPolicy<f32>,
 ) -> PolarsResult<(Vec<f32>, usize, usize, BooleanChunked)> {
+    polars_ensure!(inputs.iter().all(|s| s.len() == inputs[0].len()), ShapeMismatch:
+        "regression input columns must have equal length");
     let ncols = inputs.len().abs_diff(1);
     let n_features = ncols + add_bias as usize;
 
@@ -95,7 +136,7 @@ fn series_to_mat_for_lr_f32(
     let y_has_null = inputs[0].has_nulls();
     let has_null = inputs[1..].iter().any(|s| s.has_nulls()) | y_has_null;
 
-    // Fast path: no nulls anywhere. Skip the DataFrame round-trip.
+    // Python lin_reg fills predictors upstream; other callers retain native null handling.
     if !has_null {
         let nrows = inputs[0].len();
         if nrows == 0 {
@@ -117,6 +158,30 @@ fn series_to_mat_for_lr_f32(
         }
         let mask = BooleanChunked::from_slice("".into(), &[true]);
         return Ok((mat_slice, nrows, n_features, mask));
+    }
+
+    if let NullPolicy::FILL(value) | NullPolicy::FILL_WINDOW(value) = null_policy {
+        polars_ensure!(inputs.iter().all(|s| s.len() == inputs[0].len()), ShapeMismatch: "inputs must have equal length");
+        let drop_target = y_has_null && matches!(null_policy, NullPolicy::FILL(_));
+        let mask = if drop_target {
+            inputs[0].is_not_null()
+        } else {
+            BooleanChunked::from_slice("".into(), &[!y_has_null])
+        };
+        let nrows = if drop_target {
+            mask.sum().unwrap_or(0) as usize
+        } else {
+            inputs[0].len()
+        };
+        polars_ensure!(nrows >= n_features, ComputeError: "number of samples must be greater than or equal to number of features");
+        let (data, nrows) = filled_matrix_f32(
+            inputs,
+            1,
+            value,
+            if drop_target { Some(&mask) } else { None },
+            add_bias,
+        )?;
+        return Ok((data, nrows, n_features, mask));
     }
 
     let mut df = to_frame(inputs)?;
@@ -209,13 +274,15 @@ fn series_to_mat_for_multi_lr_f32(
     add_bias: bool,
     null_policy: NullPolicy<f32>,
 ) -> PolarsResult<(Vec<f32>, usize, usize)> {
+    polars_ensure!(inputs.iter().all(|s| s.len() == inputs[0].len()), ShapeMismatch:
+        "regression input columns must have equal length");
     let y_has_null = inputs[..last_target_idx]
         .iter()
         .fold(false, |acc, s| s.has_nulls() | acc);
     let has_null = inputs[last_target_idx..].iter().any(|s| s.has_nulls()) | y_has_null;
     let n_features = (inputs.len() + add_bias as usize).abs_diff(last_target_idx);
 
-    // Fast path: no nulls anywhere. Skip the DataFrame round-trip.
+    // Python lin_reg fills predictors upstream; other callers retain native null handling.
     if !has_null {
         let nrows = inputs[0].len();
         if nrows == 0 {
@@ -233,56 +300,15 @@ fn series_to_mat_for_multi_lr_f32(
         return Ok((mat_slice, nrows, n_features));
     }
 
-    let df = match null_policy {
-        NullPolicy::RAISE => Err(PolarsError::ComputeError(
-            "null values found in data".into(),
-        )),
-
-        NullPolicy::FILL(x) => {
-            let mut df = DataFrame::new(
-                inputs[0].len(),
-                inputs.iter().map(|s| s.clone().into_column()).collect(),
-            )?;
-            if y_has_null {
-                // This is because for predictions, it becomes too complicated when different targets have nulls.
-                // There will be too many masks we need to keep track of.
-                // This can be dealt with but I won't implement it for now.
-                Err(PolarsError::ComputeError(
-                    "filling nulls is not supported for multi-target linear regression when targets contain nulls".into(),
-                ))
-            } else {
-                // Fill predictors eagerly; execution belongs to the host Polars runtime.
-                for input in &inputs[last_target_idx..] {
-                    df.try_apply(input.name().as_str(), |s| {
-                        Ok(s.cast(&DataType::Float32)?
-                            .f32()?
-                            .fill_null_with_values(x)?
-                            .into_series())
-                    })?;
-                }
-                Ok(df)
-            }
-        }
-        _ => Err(PolarsError::ComputeError(
-            "null_policy is not supported for multi-target linear regression".into(),
-        )),
-    }?;
-
-    if df.height() == 0 {
-        Err(PolarsError::ComputeError("input data is empty".into()))
-    } else {
-        let nrows = df.height();
-        let extra = if add_bias { nrows } else { 0 };
-        let mut mat_slice = columns_to_vec_with_extra_cap::<Float32Type>(
-            df.into_columns(),
-            IndexOrder::Fortran,
-            extra,
-        )?;
-        if add_bias {
-            mat_slice.extend(std::iter::repeat(1f32).take(nrows));
-        }
-        Ok((mat_slice, nrows, n_features))
-    }
+    polars_ensure!(inputs.iter().all(|s| s.len() == inputs[0].len()), ShapeMismatch: "inputs must have equal length");
+    let value = match null_policy {
+        NullPolicy::RAISE => return Err(PolarsError::ComputeError("null values found in data".into())),
+        NullPolicy::FILL(value) if !y_has_null => value,
+        NullPolicy::FILL(_) => return Err(PolarsError::ComputeError("filling nulls is not supported for multi-target linear regression when targets contain nulls".into())),
+        _ => return Err(PolarsError::ComputeError("null_policy is not supported for multi-target linear regression".into())),
+    };
+    let (data, nrows) = filled_matrix_f32(inputs, last_target_idx, value, None, add_bias)?;
+    Ok((data, nrows, n_features))
 }
 
 // --------------------------------------------------------------------------------------------------

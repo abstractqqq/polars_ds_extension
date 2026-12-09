@@ -8,16 +8,42 @@ fn _xi_corr(inputs: &[Series]) -> PolarsResult<Series> {
     // Input 1 should be y.rank(method="max").cast(pl.Float64).alias("r")
     // Input 2 should be (-y).rank(method="max").cast(pl.Float64).alias("l")
 
-    let df = df!("x_rk" => &inputs[0], "r" => &inputs[1], "l" => &inputs[2])?
-        .sort(["x_rk"], Default::default())?;
-    let r = df.column("r")?.f64()?;
-    let l = df.column("l")?.f64()?;
-    let n = df.height() as f64;
-    let differences: f64 = r
-        .iter()
-        .zip(r.iter().skip(1))
-        .filter_map(|(a, b)| Some((b? - a?).abs()))
-        .sum();
+    polars_ensure!(inputs.iter().all(|s| s.len() == inputs[0].len()), ShapeMismatch: "inputs must have equal length");
+    let l = inputs[2].f64()?;
+    let n = inputs[0].len() as f64;
+    let differences: f64 = if !inputs[0].has_nulls() {
+        // Random ranks are a permutation of 1..=n. Scatter y ranks directly
+        // into x order in O(n), avoiding a comparison sort and gather indices.
+        let mut ordered = vec![f64::NAN; inputs[0].len()];
+        for (rank, value) in inputs[0]
+            .u32()?
+            .into_no_null_iter()
+            .zip(inputs[1].f64()?.iter())
+        {
+            polars_ensure!(rank > 0 && rank as usize <= ordered.len(), ComputeError: "Xi requires ordinal x ranks");
+            ordered[rank as usize - 1] = value.unwrap_or(f64::NAN);
+        }
+        ordered
+            .windows(2)
+            .filter_map(|w| {
+                let d = (w[1] - w[0]).abs();
+                if d.is_nan() {
+                    None
+                } else {
+                    Some(d)
+                }
+            })
+            .sum()
+    } else {
+        // Preserve the host sort's null tie ordering for nullable x ranks.
+        let order = inputs[0].arg_sort(SortOptions::default());
+        let sorted = inputs[1].take(&order)?;
+        let r = sorted.f64()?;
+        r.iter()
+            .zip(r.iter().skip(1))
+            .filter_map(|(a, b)| Some((b? - a?).abs()))
+            .sum()
+    };
     let denominator: f64 = l.iter().flatten().map(|v| v * (n - v)).sum();
     Ok(Series::new(
         "statistic".into(),

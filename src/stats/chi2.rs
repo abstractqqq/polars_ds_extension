@@ -14,59 +14,77 @@ fn chi2_full_output(fields: &[Field]) -> PolarsResult<Field> {
     Ok(Field::new("chi2_full".into(), DataType::Struct(v)))
 }
 
-fn _chi2_helper(inputs: &[Series]) -> PolarsResult<(DataFrame, usize, usize)> {
-    let u1 = inputs[0].unique()?;
-    let u2 = inputs[1].unique()?;
-    let (n1, n2) = (u1.len(), u2.len());
-    let cross =
-        df!("s1" => u1)?.cross_join(&df!("s2" => u2)?, None, None, MaintainOrderJoin::None)?;
-    let mut counts = crate::utils::eager::group_counts(
-        &df!("s1" => &inputs[0], "s2" => &inputs[1])?,
-        &["s1", "s2"],
-    )?;
-    counts.rename("cnt", "ob".into())?;
-    let mut frame = cross.join(
-        &counts,
-        ["s1", "s2"],
-        ["s1", "s2"],
-        JoinArgs::new(JoinType::Left),
-        None,
-    )?;
-    let observed = frame
-        .column("ob")?
-        .cast(&DataType::UInt64)?
-        .u64()?
-        .fill_null_with_values(0)?;
-    let total = observed.sum().unwrap_or(0) as f64;
-    let mut margins = Vec::with_capacity(2);
-    for key in ["s1", "s2"] {
-        let mut marginal = vec![0u64; frame.height()];
-        for group in crate::utils::eager::group_indices(&frame, &[key])? {
-            let sum = observed.take(&group)?.sum().unwrap_or(0);
-            for index in group.into_no_null_iter() {
-                marginal[index as usize] = sum;
+// Dense category IDs preserve Series grouping semantics without casting keys.
+fn category_ids(series: &Series) -> PolarsResult<(Series, Vec<usize>)> {
+    let groups = series.group_tuples(true, false)?;
+    let mut first = Vec::with_capacity(groups.len());
+    let mut ids = vec![0; series.len()];
+    for (id, group) in groups.iter().enumerate() {
+        match group {
+            GroupsIndicator::Idx((i, indices)) => {
+                first.push(i);
+                for i in indices.iter() {
+                    ids[*i as usize] = id;
+                }
+            }
+            GroupsIndicator::Slice([i, len]) => {
+                first.push(i);
+                ids[i as usize..(i + len) as usize].fill(id);
             }
         }
-        margins.push(marginal);
     }
-    let expected: Vec<f64> = margins[0]
-        .iter()
-        .zip(&margins[1])
-        .map(|(a, b)| (a * b) as f64 / total)
-        .collect();
-    frame.with_column(observed.into_series().into_column())?;
-    frame.with_column(Series::new("ex".into(), expected).into_column())?;
-    Ok((frame, n1, n2))
+    Ok((
+        series.take(&IdxCa::from_vec(PlSmallStr::EMPTY, first))?,
+        ids,
+    ))
 }
 
-fn chi2_statistic(frame: &DataFrame) -> PolarsResult<f64> {
-    Ok(frame
-        .column("ob")?
-        .u64()?
-        .into_no_null_iter()
-        .zip(frame.column("ex")?.f64()?.into_no_null_iter())
-        .map(|(observed, expected)| (observed as f64 - expected).powi(2) / expected)
-        .sum())
+struct Contingency {
+    left: Series,
+    right: Series,
+    expected: Vec<f64>,
+    statistic: f64,
+}
+
+fn contingency(inputs: &[Series]) -> PolarsResult<Contingency> {
+    polars_ensure!(inputs[0].len() == inputs[1].len(), ShapeMismatch: "inputs must have equal length");
+    let (left, left_ids) = category_ids(&inputs[0])?;
+    let (right, right_ids) = category_ids(&inputs[1])?;
+    let (n1, n2) = (left.len(), right.len());
+    let cells = n1
+        .checked_mul(n2)
+        .ok_or_else(|| PolarsError::ComputeError("contingency table is too large".into()))?;
+    let mut observed = vec![0u64; cells];
+    let mut rows = vec![0u64; n1];
+    let mut cols = vec![0u64; n2];
+    let valid_left = left.is_not_null();
+    let valid_right = right.is_not_null();
+    let mut total = 0u64;
+    for (a, b) in left_ids.into_iter().zip(right_ids) {
+        // The old left join did not match null keys. Keep null categories in
+        // the output/dof, but exclude their observations from the table counts.
+        if valid_left.get(a) == Some(true) && valid_right.get(b) == Some(true) {
+            observed[a * n2 + b] += 1;
+            rows[a] += 1;
+            cols[b] += 1;
+            total += 1;
+        }
+    }
+    let mut expected = Vec::with_capacity(cells);
+    let mut statistic = 0.0;
+    for (a, row) in rows.iter().enumerate() {
+        for (b, col) in cols.iter().enumerate() {
+            let e = (row * col) as f64 / total as f64;
+            statistic += (observed[a * n2 + b] as f64 - e).powi(2) / e;
+            expected.push(e);
+        }
+    }
+    Ok(Contingency {
+        left,
+        right,
+        expected,
+        statistic,
+    })
 }
 
 fn _chi2_pvalue(stats: f64, dof: usize) -> PolarsResult<f64> {
@@ -83,11 +101,9 @@ fn _chi2_pvalue(stats: f64, dof: usize) -> PolarsResult<f64> {
 
 #[polars_expr(output_type_func=simple_stats_output)]
 fn pl_chi2(inputs: &[Series]) -> PolarsResult<Series> {
-    let (df, u1_len, u2_len) = _chi2_helper(inputs)?;
-
-    let stats = chi2_statistic(&df)?;
-    // Compute p value. It is a special case of Gamma distribution
-    let dof = u1_len.abs_diff(1) * u2_len.abs_diff(1);
+    let table = contingency(inputs)?;
+    let stats = table.statistic;
+    let dof = table.left.len().abs_diff(1) * table.right.len().abs_diff(1);
     let p = _chi2_pvalue(stats, dof)?;
     generic_stats_output(stats, p)
 }
@@ -97,15 +113,30 @@ fn pl_chi2_full(inputs: &[Series]) -> PolarsResult<Series> {
     let s1_name = inputs[0].name();
     let s2_name = inputs[1].name();
 
-    let (df, u1_len, u2_len) = _chi2_helper(inputs)?;
-    let mut s1 = df.column("s1")?.clone();
+    let table = contingency(inputs)?;
+    let n1 = table.left.len();
+    let n2 = table.right.len();
+    let mut left_indices = Vec::with_capacity(table.expected.len());
+    let mut right_indices = Vec::with_capacity(table.expected.len());
+    for a in 0..n1 {
+        for b in 0..n2 {
+            left_indices.push(a as IdxSize);
+            right_indices.push(b as IdxSize);
+        }
+    }
+    let mut s1 = table
+        .left
+        .take(&IdxCa::from_vec(PlSmallStr::EMPTY, left_indices))?
+        .into_column();
+    let mut s2 = table
+        .right
+        .take(&IdxCa::from_vec(PlSmallStr::EMPTY, right_indices))?
+        .into_column();
     s1.rename(s1_name.clone());
-    let mut s2 = df.column("s2")?.clone();
     s2.rename(s2_name.clone());
-    let mut ef = df.column("ex")?.clone();
-    ef.rename("E[freq]".into());
-    let stats = chi2_statistic(&df)?;
-    let dof = u1_len.abs_diff(1) * u2_len.abs_diff(1);
+    let ef = Series::new("E[freq]".into(), table.expected).into_column();
+    let stats = table.statistic;
+    let dof = n1.abs_diff(1) * n2.abs_diff(1);
     let p = _chi2_pvalue(stats, dof)?;
     let stats_column = Column::new_scalar("statistic".into(), stats.into(), 1);
     let pval_column = Column::new_scalar("pvalue".into(), p.into(), 1);

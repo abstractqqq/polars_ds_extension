@@ -122,3 +122,65 @@ def test_no_positive_shortcut_preserves_undefined_outputs():
     assert all(np.isnan(value) for value in curve.row(0))
     metrics = df.select(pds.query_binary_metrics("label", "score").alias("m")).unnest("m")
     assert all(np.isnan(value) for value in metrics.row(0))
+
+
+@pytest.mark.parametrize("threshold", [-np.inf, 0.0, 0.5, 0.75, 1.0, 1.5, np.inf])
+@pytest.mark.parametrize("n", [4, 8192])
+def test_direct_metrics_cutoffs_and_no_predictions(threshold, n):
+    scores = np.resize([0.0, 0.5, 0.5, 1.0], n)
+    labels = np.resize([0, 1, 0, 1], n)
+    df = pl.DataFrame({"label": labels, "score": scores})
+    metrics = (
+        df.select(pds.query_binary_metrics("label", "score", threshold).alias("m"))
+        .unnest("m")
+        .row(0, named=True)
+    )
+    selected = scores >= threshold
+    positive = labels[selected].sum()
+    precision = positive / selected.sum() if selected.any() else 0.0
+    recall = positive / labels.sum()
+    assert metrics["precision"] == pytest.approx(precision)
+    assert metrics["recall"] == pytest.approx(recall)
+    if precision + recall == 0:
+        assert np.isnan(metrics["f"])
+    else:
+        assert metrics["f"] == pytest.approx(2 * precision * recall / (precision + recall))
+    assert metrics["roc_auc"] == pytest.approx(roc_auc_score(labels, scores))
+    assert metrics["avg_precision"] == pytest.approx(average_precision_score(labels, scores))
+
+
+def test_direct_outputs_preserve_single_class_and_infinite_thresholds():
+    positive = pl.DataFrame({"label": [1, 1], "score": [0.1, 0.9]})
+    metrics = (
+        positive.select(pds.query_binary_metrics("label", "score").alias("m"))
+        .unnest("m")
+        .row(0, named=True)
+    )
+    assert metrics["precision"] == 1.0
+    assert metrics["recall"] == 0.5
+    assert metrics["avg_precision"] == 1.0
+    assert np.isnan(metrics["roc_auc"])
+    curve = positive.select(pds.query_tpr_fpr("label", "score").alias("r")).unnest("r")
+    assert curve["threshold"].to_list() == [0.1, 0.9, np.inf]
+    assert curve["tpr"].to_list() == [1.0, 0.5, 0.0]
+    assert curve["fpr"].is_nan().all()
+    infinite = pl.DataFrame({"label": [0, 1], "score": [0.0, np.inf]})
+    metrics = (
+        infinite.select(pds.query_binary_metrics("label", "score", np.inf).alias("m"))
+        .unnest("m")
+        .row(0, named=True)
+    )
+    # Preserve the pre-existing terminal +inf zero-count convention.
+    assert metrics["precision"] == metrics["recall"] == 0.0
+    assert np.isnan(metrics["f"])
+    assert metrics["roc_auc"] == metrics["avg_precision"] == 1.0
+    curve = infinite.select(pds.query_tpr_fpr("label", "score").alias("r")).unnest("r")
+    assert curve["threshold"].to_list() == [0.0, np.inf, np.inf]
+    assert curve["tpr"].to_list() == [1.0, 1.0, 0.0]
+    assert curve["fpr"].to_list() == [1.0, 0.0, 0.0]
+
+
+def test_direct_metrics_reject_nan_threshold():
+    df = pl.DataFrame({"label": [0, 1], "score": [0.1, 0.9]})
+    with pytest.raises(pl.exceptions.ComputeError, match="threshold.*NaN"):
+        df.select(pds.query_binary_metrics("label", "score", np.nan))

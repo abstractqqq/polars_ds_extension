@@ -163,7 +163,7 @@ Keep the project version synchronized in these four locations:
 - The `polars_ds` package entry in `Cargo.lock`.
 - The editable `polars-ds` package entry in `uv.lock`.
 
-Use `0.14.1` in package metadata and `v0.14.1` for the corresponding release tag.
+Use `0.15.0` in package metadata and `v0.15.0` for the corresponding release tag.
 Do not replace matching versions of unrelated dependencies or rewrite historical
 benchmark records. For a version-only update, preserve dependency resolutions.
 `polars_ds.__version__` reads installed distribution metadata; rebuild or

@@ -22,56 +22,58 @@ fn tpr_fpr_output(_: &[Field]) -> PolarsResult<Field> {
     Ok(Field::new("tpr_fpr".into(), DataType::Struct(v)))
 }
 
-// Only terminal output construction uses a DataFrame; ranking and cumulative
-// reductions operate on chunk-aware iterators and bounded score bins.
-fn floating_tp_fp_frame(
-    predicted: &Series,
-    actual: &Series,
-    as_ratio: bool,
-) -> PolarsResult<DataFrame> {
-    let predicted = predicted.cast(&DataType::Float64)?;
+// Build only the public curve fields; no precision/count arrays or DataFrame.
+fn floating_roc_curve(predicted: &Series, actual: &Series) -> PolarsResult<Series> {
+    check_score_inputs(predicted, actual)?;
     let scores = predicted.f64()?;
     let labels = actual.u32()?;
     let rows = || scores.into_no_null_iter().zip(labels.into_no_null_iter());
-    let (mut thresholds, mut precision) = (Vec::new(), Vec::new());
-    let (mut tp, mut fp) = (Vec::<u32>::new(), Vec::<u32>::new());
+    let (mut thresholds, mut tpr, mut fpr) = (Vec::new(), Vec::new(), Vec::new());
     let (mut positive_removed, mut negative_removed) = (0, 0);
     let counts = super::roc_auc::for_each_bin(scores.len(), rows, |counts, bin| {
-        let positive = counts.positives - positive_removed;
-        let negative = counts.negatives - negative_removed;
         thresholds.push(bin.score);
-        tp.push(positive as u32);
-        fp.push(negative as u32);
-        precision.push(positive as f64 / (positive + negative) as f64);
+        tpr.push((counts.positives - positive_removed) as f64 / counts.positives as f64);
+        fpr.push((counts.negatives - negative_removed) as f64 / counts.negatives as f64);
         positive_removed += bin.positives;
         negative_removed += bin.negatives;
     })
     .map_err(|e| PolarsError::ComputeError(e.into()))?;
     thresholds.push(f64::INFINITY);
-    tp.push(0);
-    fp.push(0);
-    precision.push(0.0);
-    if as_ratio {
-        let tpr: Vec<f64> = tp
-            .iter()
-            .map(|v| *v as f64 / counts.positives as f64)
-            .collect();
-        let fpr: Vec<f64> = fp
-            .iter()
-            .map(|v| *v as f64 / counts.negatives as f64)
-            .collect();
-        df!("threshold" => thresholds, "tpr" => tpr, "fpr" => fpr, "precision" => precision)
-    } else {
-        df!("threshold" => thresholds, "tp" => tp, "fp" => fp, "precision" => precision)
-    }
+    tpr.push(0.0);
+    // With no negative class every FPR, including the terminal one, is NaN.
+    fpr.push(0.0 / counts.negatives as f64);
+    let height = thresholds.len();
+    let fields = [
+        Series::new("threshold".into(), thresholds),
+        Series::new("tpr".into(), tpr),
+        Series::new("fpr".into(), fpr),
+    ];
+    Ok(StructChunked::from_series("tpr_fpr".into(), height, fields.iter())?.into_series())
 }
 
-fn tp_fp_frame(
+fn floating_binary_metrics(
     predicted: &Series,
     actual: &Series,
-    positive_count: u32,
-    as_ratio: bool,
-) -> PolarsResult<DataFrame> {
+    threshold: f64,
+) -> PolarsResult<Series> {
+    check_score_inputs(predicted, actual)?;
+    let predicted = predicted.cast(&DataType::Float64)?;
+    let scores = predicted.f64()?;
+    let labels = actual.u32()?;
+    let rows = || scores.into_no_null_iter().zip(labels.into_no_null_iter());
+    let metrics = super::roc_auc::binary_metrics(scores.len(), rows, threshold)
+        .map_err(|e| PolarsError::ComputeError(e.into()))?;
+    let fields = [
+        Series::new("precision".into(), [metrics.precision]),
+        Series::new("recall".into(), [metrics.recall]),
+        Series::new("f".into(), [metrics.f]),
+        Series::new("avg_precision".into(), [metrics.avg_precision]),
+        Series::new("roc_auc".into(), [metrics.roc_auc]),
+    ];
+    Ok(StructChunked::from_series("metrics".into(), 1, fields.iter())?.into_series())
+}
+
+fn check_score_inputs(predicted: &Series, actual: &Series) -> PolarsResult<()> {
     // Checking for data quality issues
     if (actual.len() != predicted.len())
         || actual.is_empty()
@@ -86,9 +88,16 @@ fn tp_fp_frame(
         ));
     }
 
-    if predicted.dtype().is_float() {
-        return floating_tp_fp_frame(predicted, actual, as_ratio);
-    }
+    Ok(())
+}
+
+fn tp_fp_frame(
+    predicted: &Series,
+    actual: &Series,
+    positive_count: u32,
+    as_ratio: bool,
+) -> PolarsResult<DataFrame> {
+    check_score_inputs(predicted, actual)?;
     // Retain exact integer grouping: converting integers to Float64 before
     // binning could merge distinct scores above 2**53 in combined metrics.
     let n = predicted.len() as u32;
@@ -152,6 +161,9 @@ fn pl_combo_b(inputs: &[Series]) -> PolarsResult<Series> {
         return Ok(StructChunked::from_series("metrics".into(), 1, fields.iter())?.into_series());
     }
 
+    if predicted.dtype().is_float() {
+        return floating_binary_metrics(predicted, actual, threshold);
+    }
     let mut frame = tp_fp_frame(predicted, actual, positive_count, true)?;
     frame.rechunk_mut();
 
@@ -225,14 +237,8 @@ fn pl_tpr_fpr(inputs: &[Series]) -> PolarsResult<Series> {
         )?;
         Ok(ca.into_series())
     } else {
-        let frame = tp_fp_frame(predicted, actual, positive_cnt, true)?.select([
-            "threshold",
-            "tpr",
-            "fpr",
-        ])?;
-
-        let ca = frame.into_struct("tpr_fpr".into());
-        Ok(ca.into_series())
+        // The public curve wrapper casts scores to Float64.
+        floating_roc_curve(predicted, actual)
     }
 }
 

@@ -1,6 +1,6 @@
 [package]
 name = "polars_ds"
-version = "0.14.1"
+version = "0.15.0"
 edition = "2021"
 
 [lib]
@@ -19,19 +19,10 @@ pyo3-polars = { version = "0.28", features = ["derive", "dtype-struct"] }
 # Polars
 polars = { version = "0.55.2", features = [
     "dtype-struct",
+    "dtype-array",
     "dtype-categorical",
-    "diff",
-    "array_count",
-    "abs",
-    "cross_join",
-    "rank",
-    "log",
-    "cum_agg",
-    "round_series",
-    "chunked_ids",
     "dtype-i128",
     "performant",
-    "ewma",
 ], default-features = false }
 # Preserve Object dtype support without polars/object, which also enables polars-expr.
 polars-core = { version = "0.55.2", default-features = false, features = ["object"] }

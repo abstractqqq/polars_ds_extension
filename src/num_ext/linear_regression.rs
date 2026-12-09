@@ -170,14 +170,16 @@ pub fn series_to_mat_for_lr(
     add_bias: bool,
     null_policy: NullPolicy<f64>,
 ) -> PolarsResult<(Vec<f64>, usize, usize, BooleanChunked)> {
+    polars_ensure!(inputs.iter().all(|s| s.len() == inputs[0].len()), ShapeMismatch:
+        "regression input columns must have equal length");
     let ncols = inputs.len().abs_diff(1);
     let n_features = ncols + add_bias as usize;
     // minus 1 because target is also in inputs. Target is at position 0.
     let y_has_null = inputs[0].has_nulls();
     let has_null = inputs[1..].iter().any(|s| s.has_nulls()) | y_has_null;
 
-    // Fast path: no nulls anywhere. Skip the DataFrame round-trip and go
-    // straight from &[Series] to a flat column-major buffer.
+    // Python lin_reg casts/fills predictors upstream; shared callers retain Rust fill.
+    // Target-null filtering and prediction alignment remain the plugin’s responsibility.
     if !has_null {
         let nrows = inputs[0].len();
         if nrows == 0 {
@@ -290,6 +292,8 @@ fn series_to_mat_for_multi_lr(
     add_bias: bool,
     null_policy: NullPolicy<f64>,
 ) -> PolarsResult<(Vec<f64>, usize, usize)> {
+    polars_ensure!(inputs.iter().all(|s| s.len() == inputs[0].len()), ShapeMismatch:
+        "regression input columns must have equal length");
     let y_has_null = inputs[..last_target_idx]
         .iter()
         .fold(false, |acc, s| s.has_nulls() | acc);
@@ -297,7 +301,7 @@ fn series_to_mat_for_multi_lr(
     let n_features = (inputs.len() + add_bias as usize).abs_diff(last_target_idx);
     let has_null = inputs[last_target_idx..].iter().any(|s| s.has_nulls()) | y_has_null;
 
-    // Fast path: no nulls anywhere. Skip the DataFrame round-trip.
+    // Python lin_reg fills predictors upstream; other callers retain native null handling.
     if !has_null {
         let nrows = inputs[0].len();
         if nrows == 0 {

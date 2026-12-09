@@ -25,40 +25,59 @@ fn pl_kaplan_meier(inputs: &[Series]) -> PolarsResult<Series> {
         ));
     }
 
-    let df = df!("status"=>&inputs[0], "time_exit"=>&inputs[1])?;
-    let groups = crate::utils::eager::group_indices(&df, &["time_exit"])?;
-    let first = crate::utils::eager::group_firsts(&groups);
-    let times = inputs[1].take(&first)?;
-    let status = inputs[0].cast(&DataType::Float64)?;
+    // Group the duration Series directly, preserving Polars' exact numeric,
+    // null, NaN and signed-zero key semantics without a DataFrame.
+    let groups = inputs[1].group_tuples(true, false)?;
+    let status = inputs[0].cast(&DataType::Float64)?.rechunk();
+    // Null statuses count as zero events. Use one contiguous value slice so
+    // gathering group events does not repeat chunk/validity lookup per row.
+    let status = status.f64()?.fill_null_with_values(0.0)?;
+    let status = status.cont_slice()?;
+    let mut first = Vec::with_capacity(groups.len());
     let mut counts = Vec::with_capacity(groups.len());
     let mut events = Vec::with_capacity(groups.len());
-    for group in groups {
-        counts.push(group.len() as u32);
-        events.push(status.take(&group)?.f64()?.sum().unwrap_or(0.0));
+    for group in groups.iter() {
+        let (index, count, event_count) = match group {
+            GroupsIndicator::Idx((first, indices)) => (
+                first,
+                indices.len(),
+                indices.iter().map(|i| status[*i as usize]).sum::<f64>(),
+            ),
+            GroupsIndicator::Slice([first, len]) => (
+                first,
+                len as usize,
+                (first..first + len)
+                    .map(|i| status[i as usize])
+                    .sum::<f64>(),
+            ),
+        };
+        first.push(index);
+        counts.push(count);
+        events.push(event_count);
     }
-    let table =
-        df!("t" => times, "cnt" => counts, "events" => events)?.sort(["t"], Default::default())?;
+    let first = IdxCa::from_vec(PlSmallStr::EMPTY, first);
+    let times = inputs[1].take(&first)?;
+    let order = times.arg_sort(SortOptions::default());
+    let mut times = times.take(&order)?;
+    times.rename("t".into());
+    // S(t) = product over u <= t of (1 - events(u)/at_risk(u)).
+    // All observations in a duration group leave the risk set together,
+    // including censored observations and rows whose status is null.
     let mut at_risk = n1 as f64;
     let mut probability = 1.0;
-    let probabilities: Vec<f64> = table
-        .column("cnt")?
-        .u32()?
+    let probabilities: Vec<f64> = order
         .into_no_null_iter()
-        .zip(table.column("events")?.f64()?.into_no_null_iter())
-        .map(|(count, events)| {
-            probability *= 1.0 - events / at_risk;
-            at_risk -= count as f64;
+        .map(|i| {
+            probability *= 1.0 - events[i as usize] / at_risk;
+            at_risk -= counts[i as usize] as f64;
             probability
         })
         .collect();
-    let table = DataFrame::new(
-        table.height(),
-        vec![
-            table.column("t")?.clone(),
-            Series::new("prob".into(), probabilities).into_column(),
-        ],
-    )?;
-
-    let ca = table.into_struct("kaplan_meier".into());
-    Ok(ca.into_series())
+    let probabilities = Series::new("prob".into(), probabilities);
+    Ok(StructChunked::from_series(
+        "kaplan_meier".into(),
+        times.len(),
+        [&times, &probabilities].into_iter(),
+    )?
+    .into_series())
 }

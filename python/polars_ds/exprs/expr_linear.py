@@ -9,6 +9,7 @@ from typing import Any, List, Literal
 import polars as pl
 
 import polars_ds.config as cfg
+from polars_ds._polars_ds import _lin_reg_fill_value
 from polars_ds._utils import pl_plugin
 
 # Internal dependencies
@@ -40,6 +41,19 @@ def lr_formula(s: Any) -> pl.Expr:
         return pl.lit(pl.Series(values=s.__array__()))
     else:
         raise ValueError("input can only be str or polars expression")
+
+
+def _lin_reg_predictors(x, dtype, null_policy):
+    """Build host-side casts/fills; retain the policy for Rust target handling."""
+    predictors = [lr_formula(z) for z in x]
+    if not isinstance(null_policy, str):
+        return predictors
+    value = _lin_reg_fill_value(null_policy, dtype == pl.Float64)
+    if value is None:
+        # Named non-fill policies and invalid strings retain runtime validation.
+        return predictors
+    fill = pl.lit(value).cast(dtype)
+    return [expr.cast(dtype).fill_null(fill) for expr in predictors]
 
 
 def quantile_reg(
@@ -249,7 +263,9 @@ def lin_reg(
         One of options shown here, but you can also pass in any numeric string. E.g you may pass '1.25' to
         fill nulls with 1.25. If the string cannot be converted to a float, an error will be thrown. Note: if
         the target column has null, the rows with nulls will always be dropped. Null-fill only applies to non-target
-        columns. If this is multi-target, fill will fail if there are nulls in any of the targets.
+        columns. Predictor casts and fills execute as host Polars expressions before the plugin.
+        Rust retains target-null filtering and prediction alignment. If this is multi-target,
+        fill will fail if there are nulls in any of the targets.
     positive
         If true, this will perform non-negative linear regression. Not used in multi-target case.
     singular_x_tol
@@ -303,7 +319,7 @@ def lin_reg(
                 "l2_reg": l2_reg,
                 "singular_x_tol": singular_x_tol,
             }
-            cols.extend(lr_formula(z) for z in x)
+            cols.extend(_lin_reg_predictors(x, dtype, null_policy))
             if return_pred:
                 return pl_plugin(
                     symbol=cfg._which_lin_reg("pl_lr_multi_pred"),
@@ -345,7 +361,7 @@ def lin_reg(
         else:
             cols = [lr_formula(target).cast(dtype)]
 
-        cols.extend(lr_formula(z) for z in x)
+        cols.extend(_lin_reg_predictors(x, dtype, null_policy))
 
         if return_pred:
             return pl_plugin(

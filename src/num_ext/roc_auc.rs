@@ -136,6 +136,66 @@ where
     Ok(twice_u as f64 / (2.0 * counts.positives as f64 * counts.negatives as f64))
 }
 
+#[derive(Debug)]
+pub(crate) struct BinaryMetrics {
+    pub(crate) precision: f64,
+    pub(crate) recall: f64,
+    pub(crate) f: f64,
+    pub(crate) avg_precision: f64,
+    pub(crate) roc_auc: f64,
+}
+
+// Reduce sorted score bins directly to five scalars. No curve arrays are needed.
+pub(crate) fn binary_metrics<F, I>(
+    len: usize,
+    rows: F,
+    threshold: f64,
+) -> Result<BinaryMetrics, &'static str>
+where
+    F: Fn() -> I,
+    I: Iterator<Item = (f64, u32)>,
+{
+    if threshold.is_nan() {
+        return Err("classification threshold must not be NaN");
+    }
+    let (mut positives_before, mut negatives_before) = (0u64, 0u64);
+    let (mut selected_positives, mut selected_negatives) = (0u64, 0u64);
+    let mut twice_u = 0u128;
+    let mut avg_precision = 0.0;
+    let counts = for_each_bin(len, rows, |counts, bin| {
+        let positive = counts.positives - positives_before;
+        let negative = counts.negatives - negatives_before;
+        // Removing this bin lowers recall by p/P; weight that change by the
+        // precision before removing it (the same step function as sklearn AP).
+        avg_precision += (bin.positives as f64 / counts.positives as f64)
+            * (positive as f64 / (positive + negative) as f64);
+        twice_u += u128::from(bin.positives)
+            * (2 * u128::from(negatives_before) + u128::from(bin.negatives));
+        // Preserve the historical +inf padding convention: a +inf threshold
+        // selects the terminal zero-count row, even when real +inf scores exist.
+        if bin.score >= threshold && threshold != f64::INFINITY {
+            selected_positives += bin.positives;
+            selected_negatives += bin.negatives;
+        }
+        positives_before += bin.positives;
+        negatives_before += bin.negatives;
+    })?;
+    let selected = selected_positives + selected_negatives;
+    let precision = if selected == 0 {
+        0.0
+    } else {
+        selected_positives as f64 / selected as f64
+    };
+    let recall = selected_positives as f64 / counts.positives as f64;
+    Ok(BinaryMetrics {
+        precision,
+        recall,
+        f: 2.0 * precision * recall / (precision + recall),
+        avg_precision,
+        roc_auc: twice_u as f64 / (2.0 * counts.positives as f64 * counts.negatives as f64),
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -205,6 +265,50 @@ mod tests {
         let scores: Vec<_> = (0..8192).map(|i| (i % 16) as f64).collect();
         let labels: Vec<_> = (0..8192).map(|i| (i % 3 == 0) as u32).collect();
         check(&scores, &labels);
+    }
+    #[test]
+    fn combined_metrics_thresholds_and_degenerate_values() {
+        let scores = [0.0, 0.5, 0.5, 1.0];
+        let labels = [0, 1, 0, 1];
+        for threshold in [
+            f64::NEG_INFINITY,
+            0.0,
+            0.1,
+            0.5,
+            0.6,
+            1.0,
+            1.1,
+            f64::INFINITY,
+        ] {
+            let rows = || scores.into_iter().zip(labels);
+            let metrics = binary_metrics(4, rows, threshold).unwrap();
+            assert_eq!(metrics.roc_auc, 0.875);
+            assert!((metrics.avg_precision - 5.0 / 6.0).abs() < 1e-15);
+            let selected: Vec<_> = rows().filter(|(s, _)| *s >= threshold).collect();
+            let positive = selected.iter().filter(|(_, l)| *l == 1).count() as f64;
+            let precision = if selected.is_empty() {
+                0.0
+            } else {
+                positive / selected.len() as f64
+            };
+            let recall = positive / 2.0;
+            assert_eq!(metrics.precision, precision);
+            assert_eq!(metrics.recall, recall);
+            let expected_f = 2.0 * precision * recall / (precision + recall);
+            assert!(metrics.f == expected_f || metrics.f.is_nan() && expected_f.is_nan());
+        }
+        let all_positive = binary_metrics(2, || [(0.0, 1), (1.0, 1)].into_iter(), 0.5).unwrap();
+        assert_eq!(all_positive.avg_precision, 1.0);
+        assert!(all_positive.roc_auc.is_nan());
+        let infinite = binary_metrics(
+            2,
+            || [(0.0, 0), (f64::INFINITY, 1)].into_iter(),
+            f64::INFINITY,
+        )
+        .unwrap();
+        assert_eq!(infinite.precision, 0.0);
+        assert_eq!(infinite.recall, 0.0);
+        assert!(binary_metrics(1, || [(0.0, 1)].into_iter(), f64::NAN).is_err());
     }
     #[test]
     fn invalid_inputs_are_rejected() {
