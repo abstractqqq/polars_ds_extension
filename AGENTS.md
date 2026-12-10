@@ -141,6 +141,19 @@ Apply these rules together with `CONTRIBUTING.md`:
 7. Describe the final behavior, rationale, validation, and substantial AI usage
    in the pull request. Identify any compatibility or performance limitations.
 
+## Native execution architecture
+
+Use eager Rust Series/DataFrame operations and numerical kernels inside plugins.
+The host Python Polars runtime owns lazy planning, grouping, and streaming.
+Do not enable Rust `polars/lazy`, `polars/streaming`, or `pyo3-polars/lazy`.
+Enable Object dtype support through `polars-core/object`; the umbrella
+`polars/object` feature also enables `polars-expr`. Run
+`python scripts/check_eager_polars.py` after dependency changes. `polars-plan`
+remains a dependency of plugin derive/schema support; it is not a justification
+for embedding an execution engine. Python wrappers may still compose lazy
+expressions and pipelines. Whole-column plugins retain their materialization
+requirements.
+
 ## Version updates and releases
 
 Keep the project version synchronized in these four locations:
@@ -150,7 +163,7 @@ Keep the project version synchronized in these four locations:
 - The `polars_ds` package entry in `Cargo.lock`.
 - The editable `polars-ds` package entry in `uv.lock`.
 
-Use `0.14.1` in package metadata and `v0.14.1` for the corresponding release tag.
+Use `0.15.0` in package metadata and `v0.15.0` for the corresponding release tag.
 Do not replace matching versions of unrelated dependencies or rewrite historical
 benchmark records. For a version-only update, preserve dependency resolutions.
 `polars_ds.__version__` reads installed distribution metadata; rebuild or

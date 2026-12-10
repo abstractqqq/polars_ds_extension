@@ -12,6 +12,7 @@ on:
       - python/**
       - src/**
       - tests/**
+      - scripts/check_eager_polars.py
       - .github/workflows/python-tests.yml
 
 concurrency:
@@ -34,11 +35,13 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {os: ubuntu-24.04, python-version: "3.9", polars-version: "1.36.1"}
+          - {os: ubuntu-24.04, python-version: "3.10", polars-version: "1.36.1"}
+          - {os: ubuntu-latest, python-version: "3.11", polars-version: "2.0.0"}
           - {os: ubuntu-latest, python-version: "3.12", polars-version: "1.44.2"}
           - {os: ubuntu-latest, python-version: "3.12", polars-version: "2.0.0"}
           - {os: ubuntu-latest, python-version: "3.13", polars-version: "2.0.0"}
           - {os: ubuntu-latest, python-version: "3.14", polars-version: "2.0.0"}
+          - {os: ubuntu-latest, python-version: "3.15", polars-version: "2.0.0"}
         # include:
         #   - os: windows-latest
         #     python-version: '3.13'
@@ -74,6 +77,9 @@ jobs:
         run: |
           pip install -r requirements.txt
           maturin develop --release --locked
+
+      - name: Verify eager-only Rust dependency graph
+        run: python scripts/check_eager_polars.py
 
       - name: Install Python dependencies
         run: |

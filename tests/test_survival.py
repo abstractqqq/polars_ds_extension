@@ -1,12 +1,14 @@
 import polars as pl
 import polars_ds as pds
+import pytest
 from polars.testing import assert_frame_equal
 
 
 def test_kaplan_meier():
-
-    from sksurv.datasets import load_veterans_lung_cancer
-    from sksurv.nonparametric import kaplan_meier_estimator
+    load_veterans_lung_cancer = pytest.importorskip(
+        "sksurv.datasets", reason="scikit-survival does not support Python 3.15"
+    ).load_veterans_lung_cancer
+    kaplan_meier_estimator = pytest.importorskip("sksurv.nonparametric").kaplan_meier_estimator
 
     _, y = load_veterans_lung_cancer()
     time, prob_surv, conf_int = kaplan_meier_estimator(

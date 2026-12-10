@@ -376,7 +376,8 @@ def singular_values(
     Finds all principal values (singular values) for the data matrix formed by the given features
     and returns them in descending order.
 
-    Note: rows containing null values are dropped before centering. Explained
+    The host drops rows containing null values before centering. Rust receives
+    the prepared columns and performs no additional filtering. Explained
     variance is null when fewer than two complete observations remain.
 
     Parameters
@@ -417,6 +418,9 @@ def pca(
 ) -> pl.Expr:
     """
     Finds all singular values as well as the principal vectors.
+
+    The host drops rows containing null values before centering. Rust receives
+    the prepared columns and performs no additional filtering.
 
     Parameters
     ----------
@@ -634,7 +638,9 @@ def psi_discrete(
     """
     if isinstance(new, (str, pl.Expr)):
         new_ = to_expr(new)
-        temp = new_.value_counts().struct.rename_fields(["", "count"])
+        # Fields may execute independently; sorting counts keeps categories
+        # aligned even when the host does not cache the shared expression.
+        temp = new_.value_counts(sort=True).struct.rename_fields(["", "count"])
         new_cnt = temp.struct.field("count")
         new_cat = temp.struct.field("")
     else:
@@ -645,7 +651,7 @@ def psi_discrete(
 
     if isinstance(baseline, (str, pl.Expr)):
         base = to_expr(baseline)
-        temp = base.value_counts().struct.rename_fields(["", "count"])
+        temp = base.value_counts(sort=True).struct.rename_fields(["", "count"])
         ref_cnt = temp.struct.field("count")
         ref_cat = temp.struct.field("")
     else:
@@ -1122,7 +1128,7 @@ def target_encode(
         t = pl.lit(pl.Series(values=target))
     return pl_plugin(
         symbol="pl_target_encode",
-        args=[to_expr(s), t, t.mean()],
+        args=[to_expr(s), t, t.mean().cast(pl.Float64)],
         kwargs={"min_samples_leaf": float(min_samples_leaf), "smoothing": smoothing},
         changes_length=True,
     )

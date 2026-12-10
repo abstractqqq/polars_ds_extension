@@ -500,7 +500,8 @@ def query_binary_metrics(
     """
     Computes the following binary classificaition metrics using self as actual and pred as predictions:
     precision, recall, f, average_precision and roc_auc. The return will be a struct with values
-    having the names as given here.
+    having the names as given here. Integer score bins retain exact ordering,
+    including values above 2**53; threshold comparisons do not round integer scores to Float64.
 
     Self must be binary and castable to type UInt32. If self is not all 0s and 1s,
     the result will not make sense, or some error may occur. If there is no positive class in data,

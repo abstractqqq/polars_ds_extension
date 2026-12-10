@@ -35,7 +35,7 @@ from .typing import LRSolverMethods, NullPolicy, PolarsFrame, TypeAlias
 
 if sys.version_info >= (3, 11):
     from typing import Self
-else:  # 3.10, 3.9, 3.8
+else:  # 3.10
     from typing_extensions import Self
 
 

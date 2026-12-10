@@ -7,35 +7,30 @@ use pyo3_polars::derive::polars_expr;
 #[polars_expr(output_type=Float64)]
 pub fn pl_kendall_tau(inputs: &[Series]) -> PolarsResult<Series> {
     let name = inputs[0].name();
-    let mut df = df!("x" => &inputs[0], "y" => &inputs[1])?
-        .lazy()
-        .filter(col("x").is_not_null().and(col("y").is_not_null()))
-        .sort(["x", "y"], Default::default())
-        .collect()?;
-    df.rechunk_mut();
-
-    let n = df.height();
+    polars_ensure!(inputs[0].len() == inputs[1].len(), ShapeMismatch: "inputs must have equal length");
+    // Host expressions already provide UInt32 ranks. Sort complete pairs in
+    // one compact packed-integer buffer; lexicographic order preserves the tie-count formula.
+    let mut pairs: Vec<u64> = inputs[0]
+        .u32()?
+        .iter()
+        .zip(inputs[1].u32()?.iter())
+        .filter_map(|(x, y)| Some((u64::from(x?) << 32) | u64::from(y?)))
+        .collect();
+    pairs.sort_unstable();
+    let n = pairs.len();
     if n <= 1 {
         return Ok(Series::new(name.clone(), &[f64::NAN]));
     }
-
     let n_pairs = ((n * (n - 1)) >> 1) as i64;
-
-    let x = df.drop_in_place("x").unwrap();
-    let y = df.drop_in_place("y").unwrap();
-    let x = x.u32().unwrap();
-    let y = y.u32().unwrap();
-    let x = x.cont_slice().unwrap();
-    let y = y.cont_slice().unwrap();
 
     let mut tied_x: i64 = 0;
     let mut tied_xy: i64 = 0;
     let mut consecutive_x_ties: i64 = 1;
     let mut consecutive_xy_ties: i64 = 1;
-    let (mut xj, mut yj) = (x[0], y[0]);
-    for i in 1..x.len() {
+    let (mut xj, mut yj) = (pairs[0] >> 32, pairs[0] as u32);
+    for pair in pairs.iter().skip(1) {
         // i current, j prev
-        let (xi, yi) = (x[i], y[i]);
+        let (xi, yi) = (pair >> 32, *pair as u32);
         if xi == xj {
             consecutive_x_ties += 1;
             if yi == yj {
@@ -59,7 +54,7 @@ pub fn pl_kendall_tau(inputs: &[Series]) -> PolarsResult<Series> {
 
     let mut swaps: usize = 0;
     // let mut xx = x.to_vec(); // x values are not needed for swap counting after initial sorting and tie counting
-    let mut yy = y.to_vec();
+    let mut yy: Vec<u32> = pairs.into_iter().map(|p| p as u32).collect();
     // let mut x_copy = x.to_vec(); // x values are not needed for swap counting after initial sorting and tie counting
     // let mut y_copy = y.to_vec(); // Redundant allocation; the buffer initialized below is sufficient
     let mut y_copy = vec![0u32; n];

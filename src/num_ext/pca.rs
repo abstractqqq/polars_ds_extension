@@ -1,4 +1,4 @@
-use crate::utils::{to_f64_vec_fail_on_nulls, to_f64_vec_without_nulls, IndexOrder};
+use crate::utils::{to_f64_vec_fail_on_nulls, IndexOrder};
 use faer::{
     dyn_stack::{MemBuffer, MemStack},
     linalg::svd::ComputeSvdVectors,
@@ -51,24 +51,12 @@ pub fn principal_components_output(
     ))
 }
 
-fn named_features(inputs: &[Series]) -> Vec<Series> {
-    inputs
-        .iter()
-        .enumerate()
-        .map(|(i, s)| {
-            let mut s = s.clone();
-            s.rename(format!("feature_{i}").into());
-            s
-        })
-        .collect()
-}
-
 #[polars_expr(output_type_func=singular_values_output)]
 fn pl_singular_values(inputs: &[Series], kwargs: SvdKwargs) -> PolarsResult<Series> {
     polars_ensure!(!inputs.is_empty(), ComputeError: "at least one feature is required");
-    // Grouped plugin inputs can have empty or duplicate names on older Polars.
-    let named_inputs = named_features(inputs);
-    let mat_slice = to_f64_vec_without_nulls(&named_inputs, IndexOrder::Fortran)?;
+    // The Python wrapper filters complete rows before centering. Rust only
+    // validates the prepared inputs and copies them into the SVD matrix.
+    let mat_slice = to_f64_vec_fail_on_nulls(inputs, IndexOrder::Fortran)?;
     let ncols = inputs.len();
     let nrows = mat_slice.len() / ncols;
     if kwargs.as_explained_var && nrows < 2 {
@@ -142,9 +130,8 @@ fn pl_principal_components(
 ) -> PolarsResult<Series> {
     let k = kwargs.k;
     polars_ensure!(k > 0 && k <= inputs.len(), ComputeError: "invalid number of principal components");
-    let named_inputs = named_features(inputs);
     let nrows = inputs[0].len();
-    let mat_slice = to_f64_vec_fail_on_nulls(&named_inputs, IndexOrder::Fortran)?;
+    let mat_slice = to_f64_vec_fail_on_nulls(inputs, IndexOrder::Fortran)?;
 
     let columns = if nrows < k {
         (0..k)
@@ -196,8 +183,8 @@ fn pl_principal_components(
 #[polars_expr(output_type_func=pca_output)]
 fn pl_pca(inputs: &[Series]) -> PolarsResult<Series> {
     polars_ensure!(!inputs.is_empty(), ComputeError: "at least one feature is required");
-    let named_inputs = named_features(inputs);
-    let mat_slice = to_f64_vec_without_nulls(&named_inputs, IndexOrder::Fortran)?;
+    // Complete-row filtering and centering belong to the host expressions.
+    let mat_slice = to_f64_vec_fail_on_nulls(inputs, IndexOrder::Fortran)?;
     let nrows = mat_slice.len() / inputs.len();
     if nrows == 0 {
         return Ok(Series::new_empty("pca".into(), pca_output(&[])?.dtype()));

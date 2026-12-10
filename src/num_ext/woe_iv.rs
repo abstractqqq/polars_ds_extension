@@ -1,74 +1,99 @@
+use super::category_counts::binary_category_counts;
 use polars::prelude::*;
 use pyo3_polars::derive::polars_expr;
 
 fn woe_output(_: &[Field]) -> PolarsResult<Field> {
-    let value = Field::new("value".into(), DataType::String);
-    let woe: Field = Field::new("woe".into(), DataType::Float64);
-    let v: Vec<Field> = vec![value, woe];
-    Ok(Field::new("woe_output".into(), DataType::Struct(v)))
+    Ok(Field::new(
+        "woe_output".into(),
+        DataType::Struct(vec![
+            Field::new("value".into(), DataType::String),
+            Field::new("woe".into(), DataType::Float64),
+        ]),
+    ))
 }
-
 fn iv_output(_: &[Field]) -> PolarsResult<Field> {
-    let value = Field::new("value".into(), DataType::String);
-    let iv: Field = Field::new("iv".into(), DataType::Float64);
-    let v: Vec<Field> = vec![value, iv];
-    Ok(Field::new("iv_output".into(), DataType::Struct(v)))
+    Ok(Field::new(
+        "iv_output".into(),
+        DataType::Struct(vec![
+            Field::new("value".into(), DataType::String),
+            Field::new("iv".into(), DataType::Float64),
+        ]),
+    ))
 }
 
-/// Get a lazyframe needed to compute Weight Of Evidence.
-/// Inputs[0] by default is the discrete bins / categories (cast to String at Python side)
-/// Inputs[1] by default is the target (0s and 1s)
-/// Nulls will be droppped
-fn get_woe_frame(discrete_col: &Series, target: &Series) -> PolarsResult<LazyFrame> {
-    let df = df!(
-        "value" => discrete_col,
-        "target" => target,
-    )?;
-    // Here we are adding 1 to make sure the event/non-event (goods/bads) are nonzero,
-    // so that the computation will not yield inf as output.
-    let out = df
-        .lazy()
-        .drop_nulls(None)
-        .group_by([col("value")])
-        .agg([
-            len().cast(DataType::Float64).alias("cnt"),
-            col("target").sum().cast(DataType::Float64).alias("goods"),
-        ])
-        .select([
-            col("value"),
-            ((col("goods") + lit(1f64)) / (col("goods").sum() + lit(2f64))).alias("good_pct"),
-            ((col("cnt") - col("goods") + lit(1f64))
-                / (col("cnt").sum() - col("goods").sum() + lit(2f64)))
-            .alias("bad_pct"),
-        ])
-        .with_column(
-            (col("good_pct") / col("bad_pct"))
-                .log(lit(std::f64::consts::E))
-                .alias("woe"),
-        );
-    Ok(out)
+// Add-one smoothing matches the original formula. No DataFrame or row-group
+// buffers are needed for binary targets; non-binary sums keep Polars semantics.
+fn woe_inputs(discrete: &Series, target: &Series) -> PolarsResult<(Series, Vec<f64>, Vec<usize>)> {
+    polars_ensure!(discrete.len() == target.len(), ShapeMismatch: "inputs must have equal length");
+    if let Some(counts) = binary_category_counts(discrete.str()?, target)? {
+        return Ok((
+            Series::new("value".into(), counts.values),
+            counts.positives.into_iter().map(|v| v as f64).collect(),
+            counts.sizes.into_iter().map(|v| v as usize).collect(),
+        ));
+    }
+    let mask = &discrete.is_not_null() & &target.is_not_null();
+    let values = discrete.filter(&mask)?;
+    let target = target.filter(&mask)?;
+    let groups = values.group_tuples(true, false)?;
+    // SAFETY: the same filter aligns target rows with category group indices.
+    let sums = unsafe { target.agg_sum(&groups) }.cast(&DataType::Float64)?;
+    let mut first = Vec::with_capacity(groups.len());
+    let sizes = groups
+        .iter()
+        .map(|g| {
+            first.push(match g {
+                GroupsIndicator::Idx((i, _)) => i,
+                GroupsIndicator::Slice([i, _]) => i,
+            });
+            g.len()
+        })
+        .collect();
+    let mut values = values.take(&IdxCa::from_vec(PlSmallStr::EMPTY, first))?;
+    values.rename("value".into());
+    Ok((
+        values,
+        sums.f64()?.iter().map(|v| v.unwrap_or(0.0)).collect(),
+        sizes,
+    ))
 }
 
-/// WOE for each bin/category
+fn woe_result(inputs: &[Series], information_value: bool) -> PolarsResult<Series> {
+    let (values, goods, sizes) = woe_inputs(&inputs[0], &inputs[1])?;
+    let total_good = goods.iter().sum::<f64>();
+    let total_bad = sizes.iter().sum::<usize>() as f64 - total_good;
+    let metrics: Vec<f64> = goods
+        .iter()
+        .zip(sizes)
+        .map(|(good, rows)| {
+            let g = (good + 1.0) / (total_good + 2.0);
+            let b = (rows as f64 - good + 1.0) / (total_bad + 2.0);
+            let w = (g / b).ln();
+            if information_value {
+                (g - b) * w
+            } else {
+                w
+            }
+        })
+        .collect();
+    let (name, field) = if information_value {
+        ("iv_output", "iv")
+    } else {
+        ("woe_output", "woe")
+    };
+    let metric = Series::new(field.into(), metrics);
+    Ok(
+        StructChunked::from_series(name.into(), values.len(), [&values, &metric].into_iter())?
+            .into_series(),
+    )
+}
+
 #[polars_expr(output_type_func=woe_output)]
 fn pl_woe_discrete(inputs: &[Series]) -> PolarsResult<Series> {
-    let df = get_woe_frame(&inputs[0], &inputs[1])?
-        .select([col("value"), col("woe")])
-        .collect()?;
-
-    Ok(df.into_struct("woe_output".into()).into_series())
+    woe_result(inputs, false)
 }
 
-/// Information Value for each bin/category
-/// The information value for this column/feature will be the sum.
 #[polars_expr(output_type_func=iv_output)]
 fn pl_iv(inputs: &[Series]) -> PolarsResult<Series> {
-    let df = get_woe_frame(&inputs[0], &inputs[1])?
-        .select([
-            col("value"),
-            ((col("good_pct") - col("bad_pct")) * col("woe")).alias("iv"),
-        ])
-        .collect()?;
-
-    Ok(df.into_struct("iv_output".into()).into_series())
+    woe_result(inputs, true)
 }

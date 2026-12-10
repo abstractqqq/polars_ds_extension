@@ -15,9 +15,27 @@ use pyo3::{
     wrap_pyfunction, Bound, PyResult, Python,
 };
 
+// Parse once during expression construction with the same rules/precision as
+// runtime null-policy handling. Column filling itself executes in host Polars.
+#[pyo3::pyfunction]
+fn _lin_reg_fill_value(policy: &str, use_f64: bool) -> Option<f64> {
+    if use_f64 {
+        match linear::NullPolicy::<f64>::try_from(policy).ok()? {
+            linear::NullPolicy::FILL(value) => Some(value),
+            _ => None,
+        }
+    } else {
+        match linear::NullPolicy::<f32>::try_from(policy).ok()? {
+            linear::NullPolicy::FILL(value) => Some(f64::from(value)),
+            _ => None,
+        }
+    }
+}
+
 #[pymodule]
 #[pyo3(name = "_polars_ds")]
 fn _polars_ds(_py: Python<'_>, m: &Bound<'_, PyModule>) -> PyResult<()> {
+    m.add_function(wrap_pyfunction!(_lin_reg_fill_value, m)?)?;
     m.add_class::<pymodels::py_lr::PyLR>()?;
     m.add_class::<pymodels::py_lr::PyElasticNet>()?;
     m.add_class::<pymodels::py_lr::PyOnlineLR>()?;
