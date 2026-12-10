@@ -4,12 +4,14 @@ import numpy as np
 import polars as pl
 import polars_ds as pds
 import pytest
-from sksurv.nonparametric import kaplan_meier_estimator
 
 
 @pytest.mark.parametrize("dtype", [pl.Int64, pl.UInt64, pl.Float32, pl.Float64])
 @pytest.mark.parametrize("engine", ["auto", "streaming", "in-memory"])
 def test_km_direct_matches_reference(dtype, engine):
+    kaplan_meier_estimator = pytest.importorskip(
+        "sksurv.nonparametric", reason="scikit-survival does not support Python 3.15"
+    ).kaplan_meier_estimator
     rng = np.random.default_rng(72)
     times = rng.integers(1, 400, 8192)
     status = rng.random(8192) < 0.7

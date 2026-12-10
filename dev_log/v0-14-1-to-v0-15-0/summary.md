@@ -32,7 +32,7 @@ scans also replace joins and per-group gathers where practical.
 Both builds used the same release toolchain/profile and host. Feature cleanup
 saved another 10,816 native bytes, reaching 29,499,648 bytes with a
 10,325,093-byte wheel. The subsequent kernel follow-ups reduce this further to
-**24,638,816 native bytes** and a **8,810,327-byte wheel**: 61.0% and 61.5%
+**24,635,216 native bytes** and a **8,809,306-byte wheel**: 61.0% and 61.5%
 smaller than the matched full-package baseline, respectively.
 
 Illustrative warm medians against published `polars-ds==0.14.0`, recorded during
@@ -355,9 +355,9 @@ path. The historical no-positive shortcut and undefined-result conventions
 remain intact.
 
 There is now no DataFrame construction in plugin source. No additional Polars
-features or dependencies were enabled. The native library is **24,638,816
-bytes**, 1,446,560 bytes smaller than the preceding build; the wheel is
-**8,810,327 bytes**.
+features or dependencies were enabled. At this stage the native library was
+**24,638,816 bytes**, 1,446,560 bytes smaller than the preceding build; the
+wheel was **8,810,327 bytes**.
 
 Paired warm medians against the preceding PCA-cleanup build, pool limit 16:
 
@@ -400,8 +400,21 @@ performance options remain. Host expressions can still use all these operations.
 
 Object support uses `polars-core/object`; `polars/object` would enable
 `polars-expr`. `polars-plan` remains for plugin derive/schema support, not query
-execution. The native dependency guard passes. The rebuilt extension passes **2,041
-tests** normally and lazily, plus **1,125 minimum-Polars 1.4 checks** (12 skips,
+execution. The native guard now rejects both execution-engine dependencies and
+DataFrame code in `src/`; it passes. No further plugin DataFrame rewrite remains.
+
+The minimum supported Python is now 3.10 and the extension uses `abi3-py310`.
+CI covers every Python minor from 3.10 through 3.15; release builds and package
+metadata use the same floor. Test dependency markers retain older compatible
+SciPy/scikit-learn releases on Python 3.10 while allowing releases with newer
+interpreter wheels on Python 3.13–3.15.
+`scikit-survival`, used only as an external Kaplan–Meier reference, is omitted
+on Python 3.15 because upstream currently supports through 3.14; those reference
+comparisons skip there while the package's independent survival tests still run.
+
+The rebuilt extension passes **2,041
+tests** normally and lazily on Python 3.10, plus **1,128 minimum-Polars 1.4
+checks** on Python 3.10 (12 skips,
 including nine Int128 availability skips).
 Changed Python/Rust files pass lint/format checks, and documentation builds.
 Repository-wide pre-commit and `cargo fmt --check` still report existing issues

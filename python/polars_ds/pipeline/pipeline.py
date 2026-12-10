@@ -16,7 +16,7 @@ from polars_ds._utils import to_expr
 
 if sys.version_info >= (3, 11):
     from typing import Self
-else:  # 3.10, 3.9, 3.8
+else:  # 3.10
     from typing_extensions import Self
 
 # Internal Depenedncies
