@@ -31,8 +31,8 @@ scans also replace joins and per-group gathers where practical.
 
 Both builds used the same release toolchain/profile and host. Feature cleanup
 saved another 10,816 native bytes, reaching 29,499,648 bytes with a
-10,325,093-byte wheel. The category/rank follow-up below reduces this further to
-**26,232,016 native bytes** and a **9,246,441-byte wheel**: 58.4% and 59.6%
+10,325,093-byte wheel. The subsequent kernel follow-ups reduce this further to
+**24,638,816 native bytes** and a **8,810,327-byte wheel**: 61.0% and 61.5%
 smaller than the matched full-package baseline, respectively.
 
 Illustrative warm medians against published `polars-ds==0.14.0`, recorded during
@@ -160,7 +160,8 @@ categories. Grouped UInt32 target encoding was already fast and stayed near
 15.55 ms at limit 16; at limit one it changed from 9.21 to 9.75 ms. Million-row
 Kendall was unchanged at limit 16 (138.48 versus 138.17 ms). These tradeoffs
 motivated retaining native Series aggregation for large parallel reductions.
-The new native library is 11.1% smaller than the preceding 29,499,760-byte build.
+That follow-up produced a 26,232,016-byte native library, 11.1% smaller than
+the preceding 29,499,760-byte build.
 
 The tests also exposed two existing wrapper defects. Independently evaluated,
 unordered discrete-PSI value counts could misalign keys and counts; sorting by
@@ -169,35 +170,227 @@ workers use this corrected host input, so timings isolate native changes.
 Target encoding now casts its prior to Float64, accepting Float32 targets.
 Benchmark artifacts stay outside the repository; only highlights are retained.
 
-## Regression null-policy workload sharing
+## Follow-up: shared regression preparation and conditional entropy
 
-No regression policies change in this follow-up. `skip` is the drop-row policy;
-`raise` rejects null inputs, `ignore` leaves solver null handling unchanged, and
-`zero`, `one` or numeric strings fill predictors in host expressions. Rust still
-handles null targets and restores prediction/residual alignment. Rolling and
-recursive paths also have positional `skip_window` / `FILL_WINDOW` handling;
-these must preserve window and time positions rather than remove rows.
+Float32 and Float64 regression now share DataFrame-free input preparation.
+`skip` combines only the nullable columns' Arrow validity bitmaps, decodes the
+retained row indices once, and gathers each column directly into the final
+column-major solver matrix. The original row mask restores prediction/residual
+alignment. Independently chunked and sliced inputs require no rechunking.
+A first implementation decoded the mask separately per column and was replaced
+after benchmarks showed substantial bulk overhead.
 
-For ordinary regression, `ignore` keeps rows and performs no imputation. Matrix
-conversion replaces nulls with NaNs before solving. These NaNs can contaminate
-the entire fit: QR checks in both precisions returned all-NaN coefficients for
-either a null predictor or a null target. This policy does not tell the solver
-to exclude missing observations.
+`ignore` retains rows and maps nulls to NaNs during the matrix copy; it does not
+impute or exclude missing observations. Those NaNs can contaminate the entire
+fit. `raise` rejects nulls before allocating the matrix. Host-side predictor
+fills remain in ordinary `lin_reg`; the shared native helpers still support
+other callers' fill policies, target-null filtering and multi-target rejection.
+Rolling/recursive policies retain their original row positions and sentinel
+conventions. All 48 baseline comparison cases for those callers matched.
+Existing weighted fits that reject a post-filter weights/sample mismatch still
+do so. `skip` treats NaNs as values, preserving its null-only filtering contract.
 
-Prefer combining incoming Arrow validity bitmaps inside the plugin and copying
-kept rows directly into the solver matrix. This avoids DataFrame filtering and
-intermediate filtered columns. A host flag usually repeats cheap validity work
-and adds an expression/plugin argument to every group. A reusable host mask may
-help multiple fits on the exact same cast inputs; benchmark that case before
-changing the default. A later implementation must keep targets, weights and
-prediction masks aligned, and distinguish nulls from NaNs. This is a design
-recommendation, not an implemented regression change.
+A separate host mask remains unnecessary for a single fit. Reuse across several
+fits on exactly the same cast inputs is a possible future optimization.
+Removing DataFrames also permits nullable predictors with the same expression
+name, such as `x` and `x**2`; preparation uses column positions.
+
+Conditional entropy counts joint categories and marginals directly and reduces
+`-sum_xy (n_xy/N) * ln(n_xy/n_y)`. String inputs use bounded one-pass counts;
+over 4,096 joint categories, the full input is replayed through generic Series
+category IDs. Other dtypes use that generic path directly. Nulls remain
+categories, NaNs and signed zeros retain native equality, and large integers,
+categoricals, enums and list keys are not coerced. Small Series grouping stays
+single-threaded to avoid per-group scheduling overhead.
+
+Paired warm medians against commit `14e9a19`, pool limit 16, 1,000 groups × 64
+rows. Regression uses two predictors plus bias, QR, 10% predictor nulls and 5%
+target nulls:
+
+| Expression / policy | Before | After |
+| --- | ---: | ---: |
+| Float64 regression, skip | 59.45 ms | 12.34 ms |
+| Float32 regression, skip | 72.05 ms | 13.75 ms |
+| Float64 regression, zero fill | 50.56 ms | 10.87 ms |
+| Conditional entropy, integer categories | 95.06 ms | 8.00 ms |
+| Conditional entropy, string categories | 145.52 ms | 6.17 ms |
+
+All 48 benchmark cases matched: 24 workloads at pool limits 1/16, nine
+interleaved samples, with BLAS/OpenMP limits of one. Bulk results remain mixed.
+At limit 16, million-row Float64 skip was unchanged (13.32 vs 13.27 ms), while
+Float32 skip slowed from 8.43 to 11.05 ms. At limit one, Float64 skip improved
+from 13.24 to 11.93 ms and Float32 changed from 10.54 to 11.53 ms. The direct
+filtered copy uses a temporary retained-index vector and less internal
+parallelism; removing DataFrames does not guarantee a bulk speedup. Million-row
+string entropy improved from 18.08 to 16.55 ms at limit 16. Only highlights are
+retained here; temporary benchmark artifacts remain outside the repository.
+
+The resulting native library is 26,104,176 bytes and the wheel is 9,196,280
+bytes. The integer-score `query_binary_metrics` DataFrame fallback is unchanged.
+
+## Experiment: host-side skip filtering and CSE
+
+Coefficient-only, unweighted fits were compared with the preceding DataFrame
+build (`14e9a19`) and the current direct Rust preparation. The host experiment
+builds one `all_horizontal(is_not_null(...))` predicate from the target and
+actual predictor expressions, then filters every input with that predicate.
+A second variant also casts predictors to the solver dtype after filtering.
+This experiment initially left the production wrapper unchanged; the adoption
+below follows the author’s preference for host-side filtering.
+
+Optimized Polars 2.0.0 plans hoist the predicate into one `WITH_COLUMNS`
+`__POLARS_CSER_*` temporary and reuse it in all filtered plugin arguments.
+This also happens before grouped aggregation for the tested row-wise
+expressions. Disabling common-subexpression elimination repeats the predicate.
+CSE avoids repeated predicate evaluation, but adds a materialized mask column
+and a plan stage; timings with CSE disabled were sometimes similar or faster.
+
+Warm medians for two predictors plus bias, QR, 10% predictor nulls and 5% target
+nulls. Host filter+cast uses normal lazy optimization, including CSE:
+
+| Pool limit / workload | Earlier DataFrame prep | Current Rust prep | Host filter+cast |
+| --- | ---: | ---: | ---: |
+| 16 / Float32, 1M rows | 7.69 ms | 10.26 ms | 8.02 ms |
+| 1 / Float32, 1M rows | 8.31 ms | 9.02 ms | 6.35 ms |
+| 16 / Float64, 1M rows | 9.48 ms | 9.06 ms | 9.73 ms |
+| 1 / Float64, 1M rows | 9.39 ms | 8.04 ms | 8.80 ms |
+| 16 / Float32, 1,000 groups × 64 | 57.77 ms | 11.81 ms | 11.23 ms |
+| 16 / Float32, 1,000 groups × 512 | 63.55 ms | 20.22 ms | 16.40 ms |
+
+For million-row Float32 at limit 16, host filtering without predictor casts was
+8.49 ms; with casts it was 8.02 ms, or 8.20 ms with CSE disabled. At limit one,
+those times were 8.12, 6.35 and 6.81 ms. Moving filtering and post-filter dtype
+conversion to the host matters more here than mask reuse alone.
+
+This is not a universal improvement. At limit one, 100K rows with eight
+Float64 predictors took 1.30 ms with direct Rust preparation versus 1.94 ms
+with host filter+cast. Row-wise derived expressions and null-free controls also
+showed regressions in some configurations. Small grouped fits were mostly close.
+The measurements show workload-dependent tradeoffs. The adoption below
+prioritizes host-side ownership and consistent behavior across both precisions.
+
+All 40 workloads matched across the compared strategies, including both
+precisions, pool limits 1/16, 2/8 predictors, derived expressions, null-free
+controls, grouped lazy calls and eager selections. Each strategy also matched
+NumPy least squares for the whole fit or the first group. Runs used eleven
+randomized interleaved samples with equal loops, BLAS/OpenMP limits of one,
+and identical seeds, Python/Polars/NumPy versions and solver settings.
+Fixture/query construction and imports were excluded; query execution was
+included. CPU frequency and scheduling were uncontrolled. Eager selections did
+not explicitly enable CSE; the plan evidence above concerns optimized lazy
+queries. Prediction alignment, weighted fits and window semantics were outside
+this experiment. Scripts, complete timings and plans remain in `/tmp`; only
+these highlights are retained in the repository.
+
+## Adoption: host-side skip for Float32 and Float64
+
+Ordinary single-target `lin_reg(..., null_policy="skip")` now uses host filtering
+for both precisions, regardless of workload size. One shared predicate covers
+the actual predictor expressions, target and supplied weights. Every input is
+filtered with that predicate and cast to the solver dtype afterward. Optimized
+lazy plans share the predicate through CSE; eager execution still uses the same
+expressions without promising CSE. Rust receives prepared, non-null columns.
+
+Prediction/residual output is restored in the host using retained-row indices
+from the predicate's cumulative sum. Dropped rows retain valid Struct values
+whose two fields are null, matching the previous output contract. Restoration
+works in select, with_columns, grouped aggregation and over expressions,
+including rank-gated fits. NaNs are still retained by skip.
+
+Weights now undergo the same filtering as the target and predictors, fixing
+the previous weighted-skip weights/sample mismatch. Null weights also exclude
+their rows. Fill policies retain their existing behavior, including the separate
+weighted-fill/null-target limitation. Multi-target restrictions and rolling,
+recursive, report, quantile and logistic callers are unchanged; the shared
+DataFrame-free Rust fallback remains available for them.
+
+The native library remains 26,104,176 bytes. The updated Python wrapper produces
+a 9,196,854-byte wheel. New tests compare both precisions with NumPy weighted
+and unweighted least squares, including nullable/sliced/chunked inputs, groups,
+all execution engines, output alignment, struct validity and window mapping.
+
+## PCA/SVD: remove redundant Rust filtering
+
+`pca` and `singular_values` already filter complete rows in host expressions
+before centering. Rust now validates the prepared columns and copies them
+directly into the Float64 solver buffer. It performs no second null filter and
+constructs no DataFrame. The cheap null/dtype/shape checks remain; NaNs are not
+silently removed. `principal_components` retains its existing null rejection.
+
+Removed the DataFrame-only feature renaming and unused `to_frame`, grouping,
+and Column-to-buffer helpers. The integer-score `query_binary_metrics`
+fallback is now the only remaining DataFrame construction in plugin code;
+that implementation is unchanged.
+
+All 12 paired PCA/SVD runtime cases matched, covering 64 and 100K rows and
+1,000 groups × 64 at pool limits 1/16, with nine interleaved samples and
+BLAS/OpenMP limits of one. Results were small or mixed: grouped PCA at limit
+one changed from 16.43 to 15.33 ms; grouped singular values at limit 16 changed
+from 15.72 to 15.14 ms. Bulk singular values at limit 16 changed from 1.63 to
+1.70 ms. Removing redundant container work does not imply a universal speedup.
+New tests independently compare singular values and PCA covariance
+reconstruction with NumPy across nulls, Float32/Float64, centering, duplicate
+expression names, sliced/chunked inputs, grouped calls and execution engines.
+
+The native library is now 26,085,376 bytes and the wheel is 9,185,926 bytes.
+Only benchmark highlights are retained here; detailed artifacts remain in `/tmp`.
+
+## Integer combined metrics: remove the final DataFrame path
+
+`query_binary_metrics` now counts positives and negatives per exact integer
+score, sorts score bins and reduces them directly to precision, recall,
+F-score, average precision and ROC AUC. Repeated scores use a bounded hash map;
+high-cardinality inputs replay through a sorted pair buffer. The metric
+accumulator is shared with floating-score metrics, with tie-aware integer
+Mann–Whitney counts for AUC and a step-function AP reduction.
+
+Integer keys retain their original width and exact ordering. Thresholds remain
+Float64 API values, but comparisons use their mathematical ceiling against
+integer keys, with explicit infinity and Int128-boundary handling. This fixes
+a pre-existing cutoff error from converting bin keys to Float64: for scores
+`2**53 + [0,1,2,3]`, labels `[0,1,0,1]` and threshold `float(2**53)`, precision
+is now correctly 1/2 rather than 2/3. AP and AUC retain distinct adjacent keys.
+Invalid binary labels and NaN thresholds now receive explicit errors on this
+path. The historical no-positive shortcut and undefined-result conventions
+remain intact.
+
+There is now no DataFrame construction in plugin source. No additional Polars
+features or dependencies were enabled. The native library is **24,638,816
+bytes**, 1,446,560 bytes smaller than the preceding build; the wheel is
+**8,810,327 bytes**.
+
+Paired warm medians against the preceding PCA-cleanup build, pool limit 16:
+
+| Integer metrics workload | DataFrame path | Direct bins |
+| --- | ---: | ---: |
+| Int64, 1M rows / 16 scores | 19.96 ms | 3.18 ms |
+| Int64, 100K rows / 100K possible scores | 7.18 ms | 2.76 ms |
+| Int64, 1,000 groups × 64 | 105.16 ms | 13.48 ms |
+| Int64, 1,000 groups × 512 | 185.28 ms | 17.26 ms |
+| UInt64 above 2**63, 100K rows / 16 scores | 2.08 ms | 0.36 ms |
+| Int128 above 2**100, 100K rows / 16 scores | 2.69 ms | 0.46 ms |
+
+All 22 cases matched, covering pool limits 1/16 and eleven randomized,
+interleaved samples with equal loops and BLAS/OpenMP limits of one. Imports,
+fixture construction and cold starts were excluded. One workload regressed:
+a 100K-row input with late cardinality overflow took 0.65 versus 0.44 ms at
+limit one. Replaying its long prefix adds work; at limit 16 that case improved
+from 0.87 to 0.70 ms. CPU scheduling and frequency were uncontrolled. Only
+highlights remain in the repository; detailed artifacts stay in `/tmp`.
+
+New tests cover enabled signed/unsigned dtypes, ties, chunks/slices, grouping,
+large exact keys, Int128 endpoints, fractional/infinite/NaN thresholds,
+cardinality fallback and degenerate classes. Results are checked with
+scikit-learn for ordinary scores and independent exact-integer references for
+large scores. Nine Int128 cases skip on Polars 1.4, which predates that dtype.
 
 ## Feature audit and validation
 
-DataFrames remain in entropy, integer classification metrics and some
-regression/null-policy paths. This release
-removes internal execution engines, not all DataFrame use.
+No plugin implementation constructs a DataFrame. Shared regression preparation,
+conditional entropy, PCA/SVD and integer-score combined metrics now use host
+expressions, Series operations or direct kernels. Unused DataFrame utilities
+have been removed. Low-level Series grouping remains where it preserves key
+semantics or performs better; host lazy/grouped/streaming queries still work.
 
 Removed unused Rust operation features: `diff`, `array_count`, `abs`,
 `cross_join`, `rank`, `log`, `cum_agg`, `round_series` and `ewma`. Explicit
@@ -207,8 +400,9 @@ performance options remain. Host expressions can still use all these operations.
 
 Object support uses `polars-core/object`; `polars/object` would enable
 `polars-expr`. `polars-plan` remains for plugin derive/schema support, not query
-execution. The native dependency guard passes. The rebuilt extension passes **1,843
-tests** normally and lazily, plus **936 minimum-Polars 1.4 checks** (three skips).
+execution. The native dependency guard passes. The rebuilt extension passes **2,041
+tests** normally and lazily, plus **1,125 minimum-Polars 1.4 checks** (12 skips,
+including nine Int128 availability skips).
 Changed Python/Rust files pass lint/format checks, and documentation builds.
 Repository-wide pre-commit and `cargo fmt --check` still report existing issues
 in unrelated files; their auto-format edits were restored.

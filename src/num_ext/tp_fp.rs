@@ -63,6 +63,10 @@ fn floating_binary_metrics(
     let rows = || scores.into_no_null_iter().zip(labels.into_no_null_iter());
     let metrics = super::roc_auc::binary_metrics(scores.len(), rows, threshold)
         .map_err(|e| PolarsError::ComputeError(e.into()))?;
+    metrics_output(metrics)
+}
+
+fn metrics_output(metrics: super::roc_auc::BinaryMetrics) -> PolarsResult<Series> {
     let fields = [
         Series::new("precision".into(), [metrics.precision]),
         Series::new("recall".into(), [metrics.recall]),
@@ -91,58 +95,37 @@ fn check_score_inputs(predicted: &Series, actual: &Series) -> PolarsResult<()> {
     Ok(())
 }
 
-fn tp_fp_frame(
+fn integer_binary_metrics(
     predicted: &Series,
     actual: &Series,
-    positive_count: u32,
-    as_ratio: bool,
-) -> PolarsResult<DataFrame> {
+    threshold: f64,
+) -> PolarsResult<Series> {
     check_score_inputs(predicted, actual)?;
-    // Retain exact integer grouping: converting integers to Float64 before
-    // binning could merge distinct scores above 2**53 in combined metrics.
-    let n = predicted.len() as u32;
-    let df = df!(
-        "threshold" => predicted,
-        "actual" => actual
-    )?
-    .sort(["threshold"], Default::default())?;
-
-    let groups = df.group_by_stable(["threshold"])?.select(["actual"]);
-    let counts: Vec<u32> = groups.get_groups().iter().map(|g| g.len() as u32).collect();
-    let mut grouped = groups.sum()?;
-    grouped.rename("actual_sum", "pos".into())?;
-    grouped.with_column(Series::new("cnt".into(), counts).into_column())?;
-    let counts = grouped.column("cnt")?.u32()?;
-    let positives = grouped.column("pos")?.u32()?;
-    let mut tp = vec![0u32; grouped.height() + 1];
-    let mut fp = vec![0u32; grouped.height() + 1];
-    let mut precision = vec![0.0; grouped.height() + 1];
-    let mut total = 0;
-    let mut positive = 0;
-    for i in (0..grouped.height()).rev() {
-        total += counts.get(i).expect("non-null group count");
-        positive += positives.get(i).unwrap_or(0);
-        tp[i] = positive;
-        fp[i] = total - positive;
-        precision[i] = positive as f64 / total as f64;
+    let labels = actual.u32()?;
+    macro_rules! reduce {
+        ($accessor:ident) => {{
+            let scores = predicted.$accessor()?;
+            super::integer_metrics::binary_metrics(
+                scores.len(),
+                || scores.into_no_null_iter().zip(labels.into_no_null_iter()),
+                threshold,
+            )
+            .map_err(|e| PolarsError::ComputeError(e.into()))?
+        }};
     }
-    let mut thresholds = grouped
-        .column("threshold")?
-        .cast(&DataType::Float64)?
-        .as_materialized_series()
-        .clone();
-    thresholds.append(&Series::new("threshold".into(), [f64::INFINITY]))?;
-    if as_ratio {
-        let negatives = n - positive_count;
-        let tpr: Vec<f64> = tp
-            .iter()
-            .map(|v| *v as f64 / positive_count as f64)
-            .collect();
-        let fpr: Vec<f64> = fp.iter().map(|v| *v as f64 / negatives as f64).collect();
-        df!("threshold" => thresholds, "tpr" => tpr, "fpr" => fpr, "precision" => precision)
-    } else {
-        df!("threshold" => thresholds, "tp" => tp, "fp" => fp, "precision" => precision)
-    }
+    let metrics = match predicted.dtype() {
+        DataType::Int8 => reduce!(i8),
+        DataType::Int16 => reduce!(i16),
+        DataType::Int32 => reduce!(i32),
+        DataType::Int64 => reduce!(i64),
+        DataType::Int128 => reduce!(i128),
+        DataType::UInt8 => reduce!(u8),
+        DataType::UInt16 => reduce!(u16),
+        DataType::UInt32 => reduce!(u32),
+        DataType::UInt64 => reduce!(u64),
+        _ => polars_bail!(ComputeError: "classification prediction scores must be numeric"),
+    };
+    metrics_output(metrics)
 }
 
 #[polars_expr(output_type_func=combo_output)]
@@ -164,56 +147,7 @@ fn pl_combo_b(inputs: &[Series]) -> PolarsResult<Series> {
     if predicted.dtype().is_float() {
         return floating_binary_metrics(predicted, actual, threshold);
     }
-    let mut frame = tp_fp_frame(predicted, actual, positive_count, true)?;
-    frame.rechunk_mut();
-
-    let tpr = frame.drop_in_place("tpr").unwrap();
-    let fpr = frame.drop_in_place("fpr").unwrap();
-
-    let precision = frame.drop_in_place("precision").unwrap();
-    let precision = precision.f64()?;
-    let precision = precision.cont_slice().unwrap();
-
-    let probs = frame.drop_in_place("threshold").unwrap();
-    let probs = probs.f64()?;
-    let probs = probs.cont_slice().unwrap();
-    let index = match probs.binary_search_by(|x| x.partial_cmp(&threshold).unwrap()) {
-        Ok(i) => i,
-        Err(i) => i,
-    };
-
-    // ROC AUC
-    let y = tpr.f64().unwrap();
-    let x = fpr.f64().unwrap();
-
-    let y = y.cont_slice()?; // Zero copy
-    let x = x.cont_slice()?; // Zero copy
-
-    let auc = -super::trapz::trapz(y, x);
-    let auc: Series = Series::from_vec("roc_auc".into(), vec![auc]);
-
-    // Average Precision
-    let ap: f64 = -1.0
-        * y.iter()
-            .zip(y.iter().skip(1))
-            .zip(precision)
-            .fold(0., |acc, ((y, y_next), p)| (y_next - y).mul_add(*p, acc));
-    let ap: Series = Series::from_vec("avg_precision".into(), vec![ap]);
-
-    // Precision & Recall & F
-    let recall = y[index];
-    let precision = precision[index];
-    let f: f64 = 2.0 * (precision * recall) / (precision + recall);
-    let recall: Series = Series::from_vec("recall".into(), vec![recall]);
-    let precision: Series = Series::from_vec("precision".into(), vec![precision]);
-    let f: Series = Series::from_vec("f".into(), vec![f]);
-
-    let out = StructChunked::from_series(
-        "metrics".into(),
-        1,
-        [&precision, &recall, &f, &ap, &auc].into_iter(),
-    )?;
-    Ok(out.into_series())
+    integer_binary_metrics(predicted, actual, threshold)
 }
 
 #[polars_expr(output_type_func=tpr_fpr_output)]

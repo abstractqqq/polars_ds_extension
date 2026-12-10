@@ -376,7 +376,8 @@ def singular_values(
     Finds all principal values (singular values) for the data matrix formed by the given features
     and returns them in descending order.
 
-    Note: rows containing null values are dropped before centering. Explained
+    The host drops rows containing null values before centering. Rust receives
+    the prepared columns and performs no additional filtering. Explained
     variance is null when fewer than two complete observations remain.
 
     Parameters
@@ -417,6 +418,9 @@ def pca(
 ) -> pl.Expr:
     """
     Finds all singular values as well as the principal vectors.
+
+    The host drops rows containing null values before centering. Rust receives
+    the prepared columns and performs no additional filtering.
 
     Parameters
     ----------

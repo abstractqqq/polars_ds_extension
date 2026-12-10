@@ -16,6 +16,10 @@ impl Counts {
         if score.is_nan() {
             return Err("roc auc: prediction scores must not contain NaN");
         }
+        self.record_label(label)
+    }
+
+    pub(super) fn record_label(&mut self, label: u32) -> Result<(), &'static str> {
         if label > 1 {
             return Err("roc auc: actual labels must be binary (0 or 1)");
         }
@@ -24,7 +28,7 @@ impl Counts {
         Ok(())
     }
 
-    fn check_len(self, expected_len: usize) -> Result<Self, &'static str> {
+    pub(super) fn check_len(self, expected_len: usize) -> Result<Self, &'static str> {
         if self.len() != expected_len {
             return Err("roc auc: inputs must have equal length");
         }
@@ -145,7 +149,61 @@ pub(crate) struct BinaryMetrics {
     pub(crate) roc_auc: f64,
 }
 
-// Reduce sorted score bins directly to five scalars. No curve arrays are needed.
+// Shared reduction for floating and integer score bins. Ordering and threshold
+// comparisons remain in each score-specific adapter; no curve arrays are built.
+#[derive(Default)]
+pub(super) struct MetricsAccumulator {
+    positives_before: u64,
+    negatives_before: u64,
+    selected_positives: u64,
+    selected_negatives: u64,
+    twice_u: u128,
+    avg_precision: f64,
+}
+
+impl MetricsAccumulator {
+    pub(super) fn record(
+        &mut self,
+        counts: Counts,
+        positives: u64,
+        negatives: u64,
+        selected: bool,
+    ) {
+        let positive = counts.positives - self.positives_before;
+        let negative = counts.negatives - self.negatives_before;
+        // Removing a bin lowers recall by p/P. Weight that change by precision
+        // before removing it, matching sklearn's step-function AP definition.
+        self.avg_precision += (positives as f64 / counts.positives as f64)
+            * (positive as f64 / (positive + negative) as f64);
+        self.twice_u +=
+            u128::from(positives) * (2 * u128::from(self.negatives_before) + u128::from(negatives));
+        if selected {
+            self.selected_positives += positives;
+            self.selected_negatives += negatives;
+        }
+        self.positives_before += positives;
+        self.negatives_before += negatives;
+    }
+
+    pub(super) fn finish(self, counts: Counts) -> BinaryMetrics {
+        let selected = self.selected_positives + self.selected_negatives;
+        let precision = if selected == 0 {
+            0.0
+        } else {
+            self.selected_positives as f64 / selected as f64
+        };
+        let recall = self.selected_positives as f64 / counts.positives as f64;
+        BinaryMetrics {
+            precision,
+            recall,
+            f: 2.0 * precision * recall / (precision + recall),
+            avg_precision: self.avg_precision,
+            roc_auc: self.twice_u as f64
+                / (2.0 * counts.positives as f64 * counts.negatives as f64),
+        }
+    }
+}
+
 pub(crate) fn binary_metrics<F, I>(
     len: usize,
     rows: F,
@@ -158,42 +216,17 @@ where
     if threshold.is_nan() {
         return Err("classification threshold must not be NaN");
     }
-    let (mut positives_before, mut negatives_before) = (0u64, 0u64);
-    let (mut selected_positives, mut selected_negatives) = (0u64, 0u64);
-    let mut twice_u = 0u128;
-    let mut avg_precision = 0.0;
+    let mut accumulator = MetricsAccumulator::default();
     let counts = for_each_bin(len, rows, |counts, bin| {
-        let positive = counts.positives - positives_before;
-        let negative = counts.negatives - negatives_before;
-        // Removing this bin lowers recall by p/P; weight that change by the
-        // precision before removing it (the same step function as sklearn AP).
-        avg_precision += (bin.positives as f64 / counts.positives as f64)
-            * (positive as f64 / (positive + negative) as f64);
-        twice_u += u128::from(bin.positives)
-            * (2 * u128::from(negatives_before) + u128::from(bin.negatives));
-        // Preserve the historical +inf padding convention: a +inf threshold
-        // selects the terminal zero-count row, even when real +inf scores exist.
-        if bin.score >= threshold && threshold != f64::INFINITY {
-            selected_positives += bin.positives;
-            selected_negatives += bin.negatives;
-        }
-        positives_before += bin.positives;
-        negatives_before += bin.negatives;
+        // Preserve the historical terminal +inf zero-count convention.
+        accumulator.record(
+            counts,
+            bin.positives,
+            bin.negatives,
+            bin.score >= threshold && threshold != f64::INFINITY,
+        );
     })?;
-    let selected = selected_positives + selected_negatives;
-    let precision = if selected == 0 {
-        0.0
-    } else {
-        selected_positives as f64 / selected as f64
-    };
-    let recall = selected_positives as f64 / counts.positives as f64;
-    Ok(BinaryMetrics {
-        precision,
-        recall,
-        f: 2.0 * precision * recall / (precision + recall),
-        avg_precision,
-        roc_auc: twice_u as f64 / (2.0 * counts.positives as f64 * counts.negatives as f64),
-    })
+    Ok(accumulator.finish(counts))
 }
 
 #[cfg(test)]
