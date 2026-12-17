@@ -1,88 +1,77 @@
 use super::simple_stats_output;
 use crate::stats_utils::beta::fisher_snedecor_sf;
-use crate::utils::{columns_to_vec, IndexOrder};
-/// Multiple F-statistics at once and F test
-use core::f64;
-use itertools::Itertools;
-use polars::frame::column::Column;
 use polars::prelude::*;
 use pyo3_polars::derive::polars_expr;
+use pyo3_polars::export::polars_core::{runtime::RAYON as POOL, utils::rayon::prelude::*};
 
-/// Use inputs[0] as the target column (discrete, indicating the groups)
-/// and inputs[i] as the column to run F-test against the target, i > 0.
+/// One-way ANOVA: between-group sum of squares / within-group sum of squares,
+/// scaled by their degrees of freedom. Group sizes include null observations,
+/// matching the previous expression implementation.
 #[polars_expr(output_type_func=simple_stats_output)]
 fn pl_f_test(inputs: &[Series]) -> PolarsResult<Series> {
-    // Use a df to make the computations parallel.
-    // Column at index 0 is the target column
-    let v = inputs
-        .into_iter()
-        .enumerate()
-        .map(|(i, s)| Column::new(i.to_string().into(), s))
-        .collect_vec();
-    let n_cols = v.len();
+    let n_samples = inputs[0].len() as u32;
+    polars_ensure!(inputs.iter().all(|s| s.len() == n_samples as usize), ShapeMismatch: "inputs must have equal length");
+    let groups = inputs[0].group_tuples(true, false)?;
+    let sizes: Vec<f64> = groups.iter().map(|g| g.len() as f64).collect();
+    let n_classes = (groups.len() - usize::from(inputs[0].has_nulls())) as u32;
+    polars_ensure!(n_classes > 1 && n_samples > 1, ComputeError:
+        "f-stats requires more than 1 class and more than 1 sample");
+    let df_between = n_classes.abs_diff(1) as f64;
+    let df_within = n_samples.abs_diff(n_classes) as f64;
+    // Independent feature reductions share the existing Polars pool, avoiding
+    // serial scheduling of eight separate aggregations without a lazy planner.
+    let reduce = |feature: &Series| -> PolarsResult<(f64, f64)> {
+        // Preserve the original native sum/variance dtypes before converting
+        // aggregate values to Float64 for the final ANOVA calculation.
+        // SAFETY: groups come from the class Series; every feature has the
+        // same validated length. These kernels preserve native reduction dtypes.
+        let native_sums = unsafe { feature.agg_sum(&groups) };
+        let total = native_sums
+            .sum_reduce()?
+            .value()
+            .extract::<f64>()
+            .unwrap_or(0.0);
+        let sums = native_sums.cast(&DataType::Float64)?;
+        let sums = sums.f64()?;
+        let variances = unsafe { feature.agg_var(&groups, 0) }.cast(&DataType::Float64)?;
+        let mean = total / n_samples as f64;
+        let within: f64 = variances
+            .f64()?
+            .iter()
+            .zip(&sizes)
+            .filter_map(|(variance, n)| variance.map(|v| v * n))
+            .sum();
+        let between: f64 = sums
+            .iter()
+            .zip(&sizes)
+            .filter_map(|(sum, n)| sum.map(|s| (s / n - mean).powi(2) * n))
+            .sum();
+        let statistic = (between / within) * (df_within / df_between);
+        Ok((
+            statistic,
+            fisher_snedecor_sf(statistic, df_between, df_within).unwrap_or(f64::NAN),
+        ))
+    };
+    // Large native reductions already parallelize internally. Extra feature
+    // tasks regressed the million-row case; keep them for moderate workloads.
+    let results = if inputs.len() > 2 && inputs[0].len() <= 100_000 {
+        POOL.install(|| {
+            inputs[1..]
+                .par_iter()
+                .map(reduce)
+                .collect::<PolarsResult<Vec<_>>>()
+        })?
+    } else {
+        inputs[1..]
+            .iter()
+            .map(reduce)
+            .collect::<PolarsResult<Vec<_>>>()?
+    };
 
-    let df = DataFrame::new(inputs[0].len(), v)?.lazy();
-    // inputs[0] is the group
-    // all the rest should numerical
-    let mut step_one: Vec<Expr> = Vec::with_capacity(inputs.len() * 2 - 1);
-    step_one.push(len().cast(DataType::Float64).alias("cnt"));
-    let mut step_two: Vec<Expr> = Vec::with_capacity(inputs.len() + 1);
-    step_two.push(col("cnt").sum().cast(DataType::UInt32).alias("n_samples"));
-    step_two.push(col("0").count().cast(DataType::UInt32).alias("n_classes"));
-
-    for i in 1..n_cols {
-        let name = i.to_string();
-        let n_sum = format!("{}_sum", i);
-        let n_var = format!("{}_var", i);
-
-        step_one.push(col(&name).sum().alias(&n_sum));
-        step_one.push(col(name).var(0).alias(&n_var));
-        let p1: Expr = (col(&n_sum).cast(DataType::Float64) / col("cnt").cast(DataType::Float64)
-            - (col(n_sum).sum().cast(DataType::Float64)
-                / col("cnt").sum().cast(DataType::Float64)))
-        .pow(2);
-        let p2 = col(n_var).dot(col("cnt").cast(DataType::Float64));
-
-        step_two.push(p1.dot(col("cnt").cast(DataType::Float64)) / p2)
-    }
-
-    let mut reference = df
-        .group_by([col("0")])
-        .agg(step_one)
-        .select(step_two)
-        .collect()?;
-
-    let n_samples = reference.drop_in_place("n_samples").unwrap();
-    let n_classes = reference.drop_in_place("n_classes").unwrap();
-    let n_samples = n_samples.u32()?;
-    let n_classes = n_classes.u32()?;
-    let n_samples = n_samples.get(0).unwrap_or(0);
-    let n_classes = n_classes.get(0).unwrap_or(0);
-
-    if n_classes <= 1 || n_samples <= 1 {
-        return Err(PolarsError::ComputeError(
-            "f-stats requires more than 1 class and more than 1 sample".into(),
-        ));
-    }
-
-    let df_btw_class = n_classes.abs_diff(1) as f64;
-    let df_in_class = n_samples.abs_diff(n_classes) as f64;
-    // Note: reference is a df with 1 row. We need to get the stats out
-    // fstats is 2D but with 1 row.
-
-    let scale = df_in_class / df_btw_class;
-
-    let mut fstats = columns_to_vec::<Float64Type>(reference.into_columns(), IndexOrder::C)?;
-    fstats.iter_mut().for_each(|v| *v *= scale);
-
-    let out_p: Vec<f64> = fstats
-        .iter()
-        .map(|x| fisher_snedecor_sf(*x, df_btw_class, df_in_class).unwrap_or(f64::NAN))
-        .collect();
-
-    let s1 = Column::new("statistic".into(), fstats);
-    let s2 = Column::new("pvalue".into(), out_p);
-
-    let ca = StructChunked::from_columns("f-test".into(), s1.len(), &[s1, s2])?;
-    Ok(ca.into_series())
+    let (statistics, pvalues): (Vec<f64>, Vec<f64>) = results.into_iter().unzip();
+    let fields = [
+        Series::new("statistic".into(), statistics),
+        Series::new("pvalue".into(), pvalues),
+    ];
+    Ok(StructChunked::from_series("f-test".into(), fields[0].len(), fields.iter())?.into_series())
 }

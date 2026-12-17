@@ -1,12 +1,8 @@
 from __future__ import annotations
-from typing import Literal, List, Callable, Union
-import sys
-import polars as pl
 
-if sys.version_info >= (3, 10):
-    from typing import TypeAlias
-else:  # 3.9, 3.8
-    from typing_extensions import TypeAlias
+from typing import Callable, List, Literal, TypeAlias, Union
+
+import polars as pl
 
 # Custom "Enum" Types
 DetrendMethod: TypeAlias = Literal["linear", "mean"]

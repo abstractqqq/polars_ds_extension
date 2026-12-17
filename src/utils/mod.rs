@@ -4,16 +4,12 @@ use num::Float;
 use polars::{
     datatypes::{DataType, Field},
     error::{polars_ensure, PolarsError, PolarsResult},
-    frame::DataFrame,
     prelude::*,
     series::Series,
 };
-use pyo3_polars::export::{
-    polars_core::{
-        runtime::RAYON as POOL,
-        utils::rayon::iter::{IndexedParallelIterator, IntoParallelRefIterator, ParallelIterator},
-    },
-    polars_plan::plans::FieldsMapper,
+use pyo3_polars::export::polars_core::{
+    runtime::RAYON as POOL,
+    utils::rayon::iter::{IndexedParallelIterator, IntoParallelRefIterator, ParallelIterator},
 };
 
 pub(crate) mod parallelism;
@@ -26,15 +22,6 @@ pub enum IndexOrder {
 // -------------------------------------------------------------------------------
 // Common, Resuable Functions
 // -------------------------------------------------------------------------------
-
-#[inline(always)]
-pub fn to_frame(inputs: &[Series]) -> PolarsResult<DataFrame> {
-    let height = inputs[0].len();
-    DataFrame::new(
-        height,
-        inputs.iter().map(|s| s.clone().into_column()).collect(),
-    )
-}
 
 /// Organizes the series data into a `vec`, which is either C(row major) or Fortran(column major).
 /// This code here is taken from polars dataframe.to_ndarray()
@@ -205,47 +192,6 @@ where
     Ok(membuf)
 }
 
-// &[Column] -> Slice
-pub fn columns_to_vec<N>(
-    columns: Vec<Column>,
-    ordering: IndexOrder,
-) -> PolarsResult<Vec<<N>::Native>>
-where
-    N: PolarsNumericType,
-{
-    columns_to_vec_with_extra_cap::<N>(columns, ordering, 0)
-}
-
-/// Same as `columns_to_vec` but reserves `extra_cap` extra slots in the
-/// returned `Vec`. Used by callers that append additional values afterwards.
-pub fn columns_to_vec_with_extra_cap<N>(
-    columns: Vec<Column>,
-    ordering: IndexOrder,
-    extra_cap: usize,
-) -> PolarsResult<Vec<<N>::Native>>
-where
-    N: PolarsNumericType,
-{
-    let v = columns
-        .into_iter()
-        .map(|s| s.as_materialized_series().clone())
-        .collect::<Vec<_>>();
-
-    series_to_slice_with_extra_cap::<N>(&v, ordering, extra_cap)
-}
-
-#[inline(always)]
-pub fn to_f64_vec_without_nulls(inputs: &[Series], ordering: IndexOrder) -> PolarsResult<Vec<f64>> {
-    let height = inputs[0].len();
-    let df = DataFrame::new(
-        height,
-        inputs.iter().map(|s| s.clone().into_column()).collect(),
-    )?;
-    let df = df.drop_nulls::<String>(None)?;
-
-    columns_to_vec::<Float64Type>(df.into_columns(), ordering)
-}
-
 #[inline(always)]
 pub fn to_f64_vec_fail_on_nulls(inputs: &[Series], ordering: IndexOrder) -> PolarsResult<Vec<f64>> {
     if inputs.iter().any(|s| s.has_nulls()) {
@@ -253,11 +199,7 @@ pub fn to_f64_vec_fail_on_nulls(inputs: &[Series], ordering: IndexOrder) -> Pola
             "null values found in data".into(),
         ))
     } else {
-        let columns = inputs
-            .iter()
-            .map(|s| s.clone().into_column())
-            .collect::<Vec<_>>();
-        columns_to_vec::<Float64Type>(columns, ordering)
+        series_to_slice::<Float64Type>(inputs, ordering)
     }
 }
 
@@ -322,7 +264,15 @@ pub fn complex_output(_: &[Field]) -> PolarsResult<Field> {
 }
 
 pub fn float_output(fields: &[Field]) -> PolarsResult<Field> {
-    FieldsMapper::new(fields).map_to_float_dtype()
+    let field = fields
+        .first()
+        .ok_or_else(|| polars_err!(ComputeError: "expected at least one input field"))?;
+    let dtype = match field.dtype() {
+        DataType::Float16 => DataType::Float16,
+        DataType::Float32 => DataType::Float32,
+        _ => DataType::Float64,
+    };
+    Ok(Field::new(field.name().clone(), dtype))
 }
 
 // --- Distances and Distance Related Abstractions ---

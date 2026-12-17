@@ -354,7 +354,7 @@ Generally speaking, the more expressions you want to evaluate simultaneously, th
 The core package depends on Python Polars >=1.4.0, with the exclusions listed in
 `pyproject.toml`. The source compatibility matrix pins Polars 1.44.2 and 2.0.0,
 and runs the changed compatibility contracts on the minimum version, 1.4.0.
-Python 3.9 uses Polars 1.x; Polars 2 requires Python >=3.10.
+Python 3.10 or newer is required. Both supported Polars 1.x releases and Polars 2 are compatible.
 
 Compatibility regressions exercise lazy auto, streaming and in-memory execution,
 including nulls, single-row batches, multiple chunks and grouped expressions.
@@ -368,6 +368,14 @@ on both versions, including previously serialized pipelines. Statistical binning
 preserves the linear
 quantiles and interval labels of Polars 1 via the still-available `qcut` API;
 `bin_quantiles` uses different breakpoints and is not a numerical replacement.
+
+The native extension uses eager Rust Polars operations inside plugin functions.
+The host Python Polars runtime handles lazy planning, groups, and streaming; this
+preserves lazy/grouped usage without embedding a second execution engine in PDS.
+Plugin derive/schema support still depends on `polars-plan`. The build checks
+`python scripts/check_eager_polars.py` to prevent execution-engine dependencies
+from returning. See [the migration audit](EAGER_POLARS.md) for replaced operations
+and validation.
 
 ## Build From Source
 

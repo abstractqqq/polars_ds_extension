@@ -9,6 +9,7 @@ from typing import Any, List, Literal
 import polars as pl
 
 import polars_ds.config as cfg
+from polars_ds._polars_ds import _lin_reg_fill_value
 from polars_ds._utils import pl_plugin
 
 # Internal dependencies
@@ -40,6 +41,39 @@ def lr_formula(s: Any) -> pl.Expr:
         return pl.lit(pl.Series(values=s.__array__()))
     else:
         raise ValueError("input can only be str or polars expression")
+
+
+def _lin_reg_predictors(x, dtype, null_policy):
+    """Build host-side casts/fills; retain the policy for Rust target handling."""
+    predictors = [lr_formula(z) for z in x]
+    if not isinstance(null_policy, str):
+        return predictors
+    value = _lin_reg_fill_value(null_policy, dtype == pl.Float64)
+    if value is None:
+        # Named non-fill policies and invalid strings retain runtime validation.
+        return predictors
+    fill = pl.lit(value).cast(dtype)
+    return [expr.cast(dtype).fill_null(fill) for expr in predictors]
+
+
+def _lin_reg_skip_inputs(columns, dtype):
+    """Filter model inputs together; the host can CSE the shared row predicate."""
+    keep = pl.all_horizontal([column.is_not_null() for column in columns])
+    # Filter before casting so discarded rows do not need conversion. Include
+    # weights in the same selection to keep every solver input aligned.
+    return [column.filter(keep).cast(dtype) for column in columns], keep
+
+
+def _lin_reg_restore_predictions(result, keep, dtype):
+    """Restore predictions to original row positions within each query group."""
+    indices = pl.when(keep).then(keep.cum_sum().cast(pl.Int64) - 1).otherwise(None)
+    # Taking a null index makes the whole struct null. Preserve the previous
+    # output contract: a valid struct whose pred/resid fields are both null.
+    missing = pl.struct(
+        pl.lit(None, dtype=dtype).alias("pred"),
+        pl.lit(None, dtype=dtype).alias("resid"),
+    )
+    return result.gather(indices).fill_null(missing)
 
 
 def quantile_reg(
@@ -247,9 +281,14 @@ def lin_reg(
         Only used for Non-negative or Elastic net regression. The max iteration for the algorithm.
     null_policy: Literal['raise', 'skip', 'zero', 'one', 'ignore']
         One of options shown here, but you can also pass in any numeric string. E.g you may pass '1.25' to
-        fill nulls with 1.25. If the string cannot be converted to a float, an error will be thrown. Note: if
-        the target column has null, the rows with nulls will always be dropped. Null-fill only applies to non-target
-        columns. If this is multi-target, fill will fail if there are nulls in any of the targets.
+        fill nulls with 1.25. If the string cannot be converted to a float, an error will be thrown.
+        For single-target fill policies, rows with null targets are dropped; only predictors are filled.
+        Predictor casts and fills execute as host Polars expressions before the plugin.
+        For single-target `skip`, the host filters rows with nulls in any predictor, target or supplied
+        weight, then casts the retained values. Prediction/residual rows are restored to their original
+        positions with null fields for skipped rows. NaNs are not excluded by `skip`.
+        Rust retains target-null filtering for fill policies. If this is multi-target,
+        fill will fail if there are nulls in any of the targets.
     positive
         If true, this will perform non-negative linear regression. Not used in multi-target case.
     singular_x_tol
@@ -303,7 +342,7 @@ def lin_reg(
                 "l2_reg": l2_reg,
                 "singular_x_tol": singular_x_tol,
             }
-            cols.extend(lr_formula(z) for z in x)
+            cols.extend(_lin_reg_predictors(x, dtype, null_policy))
             if return_pred:
                 return pl_plugin(
                     symbol=cfg._which_lin_reg("pl_lr_multi_pred"),
@@ -337,23 +376,29 @@ def lin_reg(
             "singular_x_tol": singular_x_tol,
         }
 
-        if weighted:
-            cols = [
-                lr_formula(weights).cast(dtype),
-                lr_formula(target).cast(dtype),
-            ]
+        keep = None
+        if isinstance(null_policy, str) and null_policy.lower() == "skip":
+            raw = [lr_formula(target), *[lr_formula(z) for z in x]]
+            if weighted:
+                raw.insert(0, lr_formula(weights))
+            cols, keep = _lin_reg_skip_inputs(raw, dtype)
         else:
-            cols = [lr_formula(target).cast(dtype)]
-
-        cols.extend(lr_formula(z) for z in x)
+            if weighted:
+                cols = [lr_formula(weights).cast(dtype), lr_formula(target).cast(dtype)]
+            else:
+                cols = [lr_formula(target).cast(dtype)]
+            cols.extend(_lin_reg_predictors(x, dtype, null_policy))
 
         if return_pred:
-            return pl_plugin(
+            result = pl_plugin(
                 symbol=cfg._which_lin_reg("pl_lr_pred"),
                 args=cols,
                 kwargs=lr_kwargs,
                 pass_name_to_apply=True,
-            ).alias("lr_pred")
+            )
+            if keep is not None:
+                result = _lin_reg_restore_predictions(result, keep, dtype)
+            return result.alias("lr_pred")
         else:
             return pl_plugin(
                 symbol=cfg._which_lin_reg("pl_lr"),

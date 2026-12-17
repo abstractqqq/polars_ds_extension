@@ -21,8 +21,8 @@ def test_logistic_reg_against_sklearn(bias: bool, n: int):
 
     # Due to differences in many optimization parameters, we will use a large test set,
     # and accept some small differences in the output
-    # Sklearn defaults to a l2 regularized logistic regression, but there is no way to set l2 regularization
-    # factor... So won't test l2.
+    # Compare unpenalized fits. C=np.inf works across the supported scikit-learn
+    # versions and replaces the removed penalty=None spelling.
     X, y = make_classification(
         n_samples=10_000,
         n_features=n,
@@ -33,7 +33,7 @@ def test_logistic_reg_against_sklearn(bias: bool, n: int):
     )
 
     clf = LogisticRegression(
-        random_state=0, penalty=None, tol=1e-6, max_iter=400, fit_intercept=bias
+        random_state=0, C=np.inf, tol=1e-6, max_iter=400, fit_intercept=bias
     ).fit(X, y)
 
     variables = [f"x_{i}" for i in range(n)]

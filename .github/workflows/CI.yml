@@ -21,11 +21,10 @@ defaults:
     shell: bash
 
 env:
-  PYTHON_VERSION: '3.9'
+  PYTHON_VERSION: '3.10'
 
 jobs:
   create-sdist:
-    # setup-python provides Python 3.9 on 24.04, but not Ubuntu 26.04.
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false

@@ -2,9 +2,11 @@
 maturin[patchelf]>=1.7; sys_platform == "linux"
 maturin>=1.7; sys_platform != "linux"
 numpy
-scikit-learn<=1.5
-scipy==1.17; python_version>="3.10"
-scipy<1.15; python_version=="3.9"
+scikit-learn<=1.5; python_version<"3.13"
+scikit-learn>=1.6; python_version>="3.13"
+scipy<1.15; python_version=="3.10"
+scipy==1.17; python_version>="3.11" and python_version<"3.15"
+scipy>=1.18; python_version>="3.15"
 pyarrow
 pandas
 pytest
@@ -17,5 +19,5 @@ altair
 vl-convert-python>=1.6
 great-tables>=0.9
 statsmodels
-scikit-survival
+scikit-survival; python_version<"3.15"
 setuptools; python_version>="3.12"
