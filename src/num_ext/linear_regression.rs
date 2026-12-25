@@ -1,3 +1,4 @@
+use super::regression_prep::{fit_groups, packed_groups};
 use crate::linear::{
     lr::{
         lr_solvers::{
@@ -13,7 +14,7 @@ use crate::linear::{
 use core::f64;
 use faer::{
     linalg::solvers::{DenseSolveCore, Solve},
-    Col, MatRef,
+    Col, Mat, MatRef,
 };
 use itertools::Itertools;
 use polars::prelude::*;
@@ -81,11 +82,19 @@ pub fn report_output(_: &[Field]) -> PolarsResult<Field> {
     Ok(Field::new("lin_reg_report".into(), DataType::Struct(v)))
 }
 
-pub fn pred_residue_output(_: &[Field]) -> PolarsResult<Field> {
+fn pred_resid_dtype() -> DataType {
     let pred = Field::new("pred".into(), DataType::Float64);
     let residue = Field::new("resid".into(), DataType::Float64);
-    let v = vec![pred, residue];
-    Ok(Field::new("pred".into(), DataType::Struct(v)))
+    DataType::Struct(vec![pred, residue])
+}
+
+pub fn pred_residue_output(inputs: &[Field]) -> PolarsResult<Field> {
+    // Packed groups give one list of predictions per group
+    let dtype = match inputs {
+        [f, ..] if f.dtype().is_list() => DataType::List(Box::new(pred_resid_dtype())),
+        _ => pred_resid_dtype(),
+    };
+    Ok(Field::new("pred".into(), dtype))
 }
 
 pub fn coeff_pred_output(_: &[Field]) -> PolarsResult<Field> {
@@ -250,14 +259,62 @@ pub(crate) fn null_multi_pred<T: PolarsNumericType>(
     Ok(StructChunked::from_columns("all_preds".into(), nrows, &s)?.into_series())
 }
 
+/// Coefficients of one fit, or None when the design is singular.
+fn solve(
+    x: MatRef<f64>,
+    y: MatRef<f64>,
+    weights: Option<&[f64]>,
+    kwargs: &LRKwargs,
+) -> PolarsResult<Option<Mat<f64>>> {
+    let add_bias = kwargs.bias;
+    let solver = kwargs.solver.as_ref().into();
+    if let Some(weights) = weights {
+        polars_ensure!(weights.len() == x.nrows(), ComputeError: "weights length does not match number of samples");
+        return Ok(Some(faer_weighted_lr(x, y, weights, solver)));
+    }
+    let method = LRMethods::from((kwargs.l1_reg, kwargs.l2_reg));
+    Ok(Some(match (method, kwargs.positive) {
+        (LRMethods::Normal | LRMethods::L2, false) if kwargs.singular_x_tol > 0.0 => {
+            let tol = kwargs.singular_x_tol;
+            return Ok(faer_solve_lr_gated(
+                x,
+                y,
+                kwargs.l2_reg,
+                add_bias,
+                solver,
+                tol,
+            ));
+        }
+        (LRMethods::Normal | LRMethods::L2, false) => {
+            faer_solve_lr(x, y, kwargs.l2_reg, add_bias, solver)
+        }
+        (LRMethods::Normal, true) => faer_nn_lr(x, y, add_bias, kwargs.tol, kwargs.max_iter),
+        (_, positive) => faer_coordinate_descent(
+            x,
+            y,
+            kwargs.l1_reg,
+            kwargs.l2_reg,
+            add_bias,
+            kwargs.tol,
+            kwargs.max_iter,
+            positive,
+        ),
+    }))
+}
+
 #[polars_expr(output_type_func=coeff_output)]
 fn pl_lr(inputs: &[Series], kwargs: LRKwargs) -> PolarsResult<Series> {
+    match packed_groups(inputs)? {
+        Some(groups) => fit_groups::<Float64Type>(&groups, &kwargs, false, solve, lr_coeffs),
+        None => lr_coeffs(inputs, &kwargs),
+    }
+}
+
+fn lr_coeffs(inputs: &[Series], kwargs: &LRKwargs) -> PolarsResult<Series> {
     let add_bias = kwargs.bias;
-    let null_policy = NullPolicy::try_from(kwargs.null_policy)
+    let null_policy = NullPolicy::try_from(kwargs.null_policy.as_ref())
         .map_err(|e| PolarsError::ComputeError(e.into()))?;
 
-    let solver = kwargs.solver.as_ref().into();
-    let max_iter = kwargs.max_iter;
     let weighted = kwargs.weighted;
     let data_for_matrix = if weighted { &inputs[1..] } else { inputs };
 
@@ -267,69 +324,16 @@ fn pl_lr(inputs: &[Series], kwargs: LRKwargs) -> PolarsResult<Series> {
             let y = MatRef::from_column_major_slice(&mat_slice[..nrows], nrows, 1);
             let x = MatRef::from_column_major_slice(&mat_slice[nrows..], nrows, nfeats);
 
-            let coeffs = if weighted {
-                let binding = inputs[0].cast(&DataType::Float64)?;
-                let binding = binding.rechunk();
-                let weights = binding.f64().unwrap();
-                let weights = weights.cont_slice().unwrap();
-                if weights.len() != nrows {
-                    return Err(PolarsError::ComputeError(
-                        "weights length does not match number of samples".into(),
-                    ));
-                }
-                faer_weighted_lr(x, y, weights, solver)
-            } else {
-                match (
-                    LRMethods::from((kwargs.l1_reg, kwargs.l2_reg)),
-                    kwargs.positive,
-                ) {
-                    (LRMethods::Normal | LRMethods::L2, false) => {
-                        if kwargs.singular_x_tol > 0.0 {
-                            match faer_solve_lr_gated(
-                                x,
-                                y,
-                                kwargs.l2_reg,
-                                add_bias,
-                                solver,
-                                kwargs.singular_x_tol,
-                            ) {
-                                Some(c) => c,
-                                None => {
-                                    return Ok(null_coeffs::<Float64Type>(
-                                        "coeffs".into(),
-                                        nfeats,
-                                        DataType::Float64,
-                                    ))
-                                }
-                            }
-                        } else {
-                            faer_solve_lr(x, y, kwargs.l2_reg, add_bias, solver)
-                        }
-                    }
-                    (LRMethods::Normal, true) => faer_nn_lr(x, y, add_bias, kwargs.tol, max_iter),
-                    (LRMethods::L2, true) => faer_coordinate_descent(
-                        x,
-                        y,
-                        0.0,
-                        kwargs.l2_reg,
-                        add_bias,
-                        kwargs.tol,
-                        max_iter,
-                        true,
-                    ),
-                    (LRMethods::L1 | LRMethods::ElasticNet, true | false) => {
-                        faer_coordinate_descent(
-                            x,
-                            y,
-                            kwargs.l1_reg,
-                            kwargs.l2_reg,
-                            add_bias,
-                            kwargs.tol,
-                            max_iter,
-                            kwargs.positive,
-                        )
-                    }
-                }
+            let weights = match kwargs.weighted {
+                true => Some(inputs[0].cast(&DataType::Float64)?.rechunk()),
+                false => None,
+            };
+            let weights = weights
+                .as_ref()
+                .map(|w| w.f64().unwrap().cont_slice().unwrap());
+            let Some(coeffs) = solve(x, y, weights, kwargs)? else {
+                let dtype = DataType::Float64;
+                return Ok(null_coeffs::<Float64Type>("coeffs".into(), nfeats, dtype));
             };
             let mut builder: ListPrimitiveChunkedBuilder<Float64Type> =
                 ListPrimitiveChunkedBuilder::new(
@@ -533,12 +537,17 @@ fn pl_lr_w_rcond(inputs: &[Series], kwargs: LRKwargs) -> PolarsResult<Series> {
 
 #[polars_expr(output_type_func=pred_residue_output)]
 fn pl_lr_pred(inputs: &[Series], kwargs: LRKwargs) -> PolarsResult<Series> {
+    match packed_groups(inputs)? {
+        Some(groups) => fit_groups::<Float64Type>(&groups, &kwargs, true, solve, lr_pred),
+        None => lr_pred(inputs, &kwargs),
+    }
+}
+
+fn lr_pred(inputs: &[Series], kwargs: &LRKwargs) -> PolarsResult<Series> {
     let add_bias = kwargs.bias;
-    let null_policy = NullPolicy::try_from(kwargs.null_policy)
+    let null_policy = NullPolicy::try_from(kwargs.null_policy.as_ref())
         .map_err(|e| PolarsError::ComputeError(e.into()))?;
 
-    let max_iter = kwargs.max_iter;
-    let solver = kwargs.solver.as_ref().into();
     let weighted = kwargs.weighted;
     let data_for_matrix = if weighted { &inputs[1..] } else { inputs };
 
@@ -546,68 +555,18 @@ fn pl_lr_pred(inputs: &[Series], kwargs: LRKwargs) -> PolarsResult<Series> {
         Ok((mat_slice, nrows, nfeats, mask)) => {
             let y = MatRef::from_column_major_slice(&mat_slice[..nrows], nrows, 1);
             let x = MatRef::from_column_major_slice(&mat_slice[nrows..], nrows, nfeats);
-            let coeffs = if weighted {
-                let binding = inputs[0].cast(&DataType::Float64)?;
-                let binding = binding.rechunk();
-                let weights = binding.f64().unwrap();
-                let weights = weights.cont_slice().unwrap();
-                if weights.len() != nrows {
-                    return Err(PolarsError::ComputeError(
-                        "weights length does not match number of samples".into(),
-                    ));
-                }
-                faer_weighted_lr(x, y, weights, solver)
-            } else {
-                match (
-                    LRMethods::from((kwargs.l1_reg, kwargs.l2_reg)),
-                    kwargs.positive,
-                ) {
-                    (LRMethods::Normal | LRMethods::L2, false) => {
-                        if kwargs.singular_x_tol > 0.0 {
-                            match faer_solve_lr_gated(
-                                x,
-                                y,
-                                kwargs.l2_reg,
-                                add_bias,
-                                solver,
-                                kwargs.singular_x_tol,
-                            ) {
-                                Some(c) => c,
-                                None => {
-                                    // Match the success path's output length: mask.len() when
-                                    // nulls were present, else nrows (mask is a [true] dummy).
-                                    let out_len = if (!&mask).any() { mask.len() } else { nrows };
-                                    return null_pred_resid::<Float64Type>(out_len);
-                                }
-                            }
-                        } else {
-                            faer_solve_lr(x, y, kwargs.l2_reg, add_bias, solver)
-                        }
-                    }
-                    (LRMethods::Normal, true) => faer_nn_lr(x, y, add_bias, kwargs.tol, max_iter),
-                    (LRMethods::L2, true) => faer_coordinate_descent(
-                        x,
-                        y,
-                        0.0,
-                        kwargs.l2_reg,
-                        add_bias,
-                        kwargs.tol,
-                        max_iter,
-                        true,
-                    ),
-                    (LRMethods::L1 | LRMethods::ElasticNet, true | false) => {
-                        faer_coordinate_descent(
-                            x,
-                            y,
-                            kwargs.l1_reg,
-                            kwargs.l2_reg,
-                            add_bias,
-                            kwargs.tol,
-                            max_iter,
-                            kwargs.positive,
-                        )
-                    }
-                }
+            let weights = match kwargs.weighted {
+                true => Some(inputs[0].cast(&DataType::Float64)?.rechunk()),
+                false => None,
+            };
+            let weights = weights
+                .as_ref()
+                .map(|w| w.f64().unwrap().cont_slice().unwrap());
+            let Some(coeffs) = solve(x, y, weights, kwargs)? else {
+                // Match the success path's output length: mask.len() when
+                // nulls were present, else nrows (mask is a [true] dummy).
+                let out_len = if (!&mask).any() { mask.len() } else { nrows };
+                return null_pred_resid::<Float64Type>(out_len);
             };
 
             let pred = x * &coeffs;
