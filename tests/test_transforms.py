@@ -5,6 +5,22 @@ import pytest
 from polars.testing import assert_frame_equal
 
 
+@pytest.mark.parametrize("closed", ["left", "right", "both", "none"])
+def test_dynamic_window_closure_round_trip(closed):
+    from polars_ds.pipeline import Blueprint, Pipeline
+
+    df = pl.DataFrame({"tick": [0, 1, 2, 3, 4], "value": [1, 2, 4, 8, 16]})
+    pipe = (
+        Blueprint(df)
+        .group_by_dynamic_agg("tick", [pl.col("value").sum()], every="2i", closed=closed)
+        .materialize()
+    )
+    payload = pipe.to_json()
+    assert payload is not None
+    restored = Pipeline.from_json(payload)
+    assert_frame_equal(restored.transform(df), pipe.transform(df))
+
+
 def test_ordinal_encoding():
     from polars_ds.pipeline import Blueprint
 
