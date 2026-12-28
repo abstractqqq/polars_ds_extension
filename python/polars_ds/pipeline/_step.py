@@ -310,6 +310,7 @@ class GroupByDynAggStep:
             period=d["period"],
             offset=d["offset"],
             include_boundaries=d["include_boundaries"],
+            closed=d["closed"],
             label=d["label"],
             start_by=d["start_by"],
             group_by=None
