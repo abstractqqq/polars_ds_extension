@@ -1229,6 +1229,22 @@ def test_haversine(df, res):
     assert_frame_equal(test, res)
 
 
+@pytest.mark.parametrize("tau", [1, 2, 3])
+@pytest.mark.parametrize("n_dims", [2, 3, 4])
+def test_permute_entropy(tau, n_dims):
+    x = np.random.default_rng(0).normal(size=200).cumsum()
+    # embedding vectors x[t], x[t + tau], ..., x[t + (n_dims - 1) * tau]
+    n = len(x) - (n_dims - 1) * tau
+    vectors = np.column_stack([x[i * tau : i * tau + n] for i in range(n_dims)])
+    _, counts = np.unique(np.argsort(vectors, axis=1), axis=0, return_counts=True)
+    p = counts / n
+    expected = -np.sum(p * np.log(p))
+
+    df = pl.DataFrame({"x": x})
+    res = df.select(pds.query_permute_entropy("x", tau=tau, n_dims=n_dims)).item()
+    assert np.isclose(res, expected)
+
+
 @pytest.mark.parametrize(
     "s, res",
     [

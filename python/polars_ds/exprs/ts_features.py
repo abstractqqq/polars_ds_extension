@@ -756,24 +756,13 @@ def query_permute_entropy(
         raise ValueError("'tau' must be >= 1")
 
     t = to_expr(ts)
-    if tau == 1:  # Fast track the most common use case
-        return (
-            pl.concat_list(t, *(t.shift(-i) for i in range(1, n_dims)))
-            .head(t.len() - n_dims + 1)
-            .list.eval(pl.element().arg_sort())
-            .value_counts()  # groupby and count, but returns a struct
-            .struct.field("count")  # extract the field named "count"
-            .entropy(base=base, normalize=True)
-        )
-    else:
-        return (
-            pl.concat_list(
-                t.gather_every(tau),
-                *(t.shift(-i).gather_every(tau) for i in range(1, n_dims)),
-            )
-            .slice(0, length=(t.len() // tau) + 1 - (n_dims // tau))
-            .list.eval(pl.element().arg_sort())
-            .value_counts()
-            .struct.field("count")
-            .entropy(base=base, normalize=True)
-        )
+    # Number of full embedding vectors. 0 if the series is too short.
+    rows = (t.len().cast(pl.Int64) - (n_dims - 1) * tau).clip(lower_bound=0)
+    return (
+        pl.concat_list(t, *(t.shift(-i * tau) for i in range(1, n_dims)))
+        .head(rows)
+        .list.eval(pl.element().arg_sort())
+        .value_counts()  # groupby and count, but returns a struct
+        .struct.field("count")  # extract the field named "count"
+        .entropy(base=base, normalize=True)
+    )
