@@ -1,9 +1,187 @@
 //! Shared Float32/Float64 regression input preparation, without DataFrames.
+use super::linear_regression::LRKwargs;
 use crate::linear::NullPolicy;
 use crate::utils::{series_to_slice_with_extra_cap_unchecked, IndexOrder};
+use faer::{Mat, MatRef};
+use faer_traits::RealField;
 use num::{Float, One};
 use polars::prelude::*;
+use polars_core::runtime::RAYON as POOL;
+use polars_core::utils::rayon::prelude::{IntoParallelIterator, ParallelIterator};
+use pyo3_polars::export::polars_arrow::{array::ListArray, offset::OffsetsBuffer};
+use std::ops::Range;
 use std::str::FromStr;
+
+/// The columns of all groups, one after another. Group `i` is rows `offsets[i]..offsets[i + 1]`.
+pub(super) struct Groups {
+    columns: Vec<Series>,
+    offsets: OffsetsBuffer<i64>,
+}
+
+/// `lin_reg` packs each column into one list per fit, so that Polars calls the plugin once for
+/// all groups instead of once per group. Separate columns are a single fit and give None.
+pub(super) fn packed_groups(inputs: &[Series]) -> PolarsResult<Option<Groups>> {
+    if inputs.is_empty() || !inputs.iter().all(|s| s.dtype().is_list()) {
+        return Ok(None);
+    }
+    let mut columns = Vec::with_capacity(inputs.len());
+    let mut offsets = Vec::with_capacity(inputs.len());
+    for s in inputs {
+        let s = s.rechunk();
+        let s = s.trim_lists_to_normalized_offsets().unwrap_or(s);
+        columns.push(s.list()?.get_inner().rechunk());
+        offsets.push(s.list()?.offsets()?);
+    }
+    polars_ensure!(offsets.iter().all(|o| *o == offsets[0]), ShapeMismatch: "regression input columns must have equal length");
+    let offsets = offsets.swap_remove(0);
+    Ok(Some(Groups { columns, offsets }))
+}
+
+/// Fits every group in parallel and returns one list per group: predictions and residuals if
+/// `pred`, otherwise coefficients. Without nulls, `solve` reads the columns as plain slices.
+/// `fit` handles nulls, but is slower because it creates several Polars objects per group.
+pub(super) fn fit_groups<N>(
+    groups: &Groups,
+    kwargs: &LRKwargs,
+    pred: bool,
+    solve: impl Fn(
+            MatRef<N::Native>,
+            MatRef<N::Native>,
+            Option<&[N::Native]>,
+            &LRKwargs,
+        ) -> PolarsResult<Option<Mat<N::Native>>>
+        + Sync,
+    fit: impl Fn(&[Series], &LRKwargs) -> PolarsResult<Series> + Sync,
+) -> PolarsResult<Series>
+where
+    N: PolarsNumericType,
+    N::Native: Float + RealField,
+{
+    // Without nulls the policy is not used, but a misspelled one must still raise
+    NullPolicy::<f64>::try_from(kwargs.null_policy.as_ref())
+        .map_err(|e| PolarsError::ComputeError(e.into()))?;
+    let Groups { columns, offsets } = groups;
+    let slices = columns.iter().map(|s| match s.len() {
+        0 => Ok(&[][..]), // an empty column may have no chunk to read
+        _ => s.unpack::<N>()?.cont_slice(),
+    });
+    match slices.collect::<PolarsResult<Vec<_>>>() {
+        Ok(slices) => in_parallel(offsets.len_proxy(), |run| {
+            fit_slices::<N>(&slices, offsets, run, kwargs, pred, &solve)
+        }),
+        Err(_) => in_parallel(offsets.len_proxy(), |run| {
+            let fit_group = |i| -> PolarsResult<Series> {
+                let (start, end) = offsets.start_end(i);
+                let group = columns.iter().map(|c| c.slice(start as i64, end - start));
+                let out = fit(&group.collect::<Vec<_>>(), kwargs)?;
+                Ok(if pred {
+                    out.implode()?.into_series()
+                } else {
+                    out
+                })
+            };
+            // There are nulls, so there are groups, and every run has at least one
+            let mut out = fit_group(run.start)?;
+            for i in run.skip(1) {
+                out.append(&fit_group(i)?)?;
+            }
+            Ok(out.rechunk())
+        }),
+    }
+}
+
+/// Calls `fit` on runs of consecutive groups in parallel and joins the results in order.
+fn in_parallel(
+    n_groups: usize,
+    fit: impl Fn(Range<usize>) -> PolarsResult<Series> + Sync,
+) -> PolarsResult<Series> {
+    let size = n_groups.div_ceil(POOL.current_num_threads() * 16).max(1);
+    let starts: Vec<usize> = (0..n_groups.max(1)).step_by(size).collect();
+    let parts: Vec<Series> = POOL.install(|| {
+        starts
+            .into_par_iter()
+            .map(|start| fit(start..(start + size).min(n_groups)))
+            .collect::<PolarsResult<_>>()
+    })?;
+    let mut out = parts[0].clone();
+    for part in &parts[1..] {
+        out.append(part)?;
+    }
+    Ok(out)
+}
+
+/// Fits a run of groups without nulls. A singular group has null coefficients or predictions.
+fn fit_slices<N>(
+    columns: &[&[N::Native]],
+    offsets: &OffsetsBuffer<i64>,
+    run: Range<usize>,
+    kwargs: &LRKwargs,
+    pred: bool,
+    solve: impl Fn(
+        MatRef<N::Native>,
+        MatRef<N::Native>,
+        Option<&[N::Native]>,
+        &LRKwargs,
+    ) -> PolarsResult<Option<Mat<N::Native>>>,
+) -> PolarsResult<Series>
+where
+    N: PolarsNumericType,
+    N::Native: Float + RealField,
+{
+    let (weights, columns) = columns.split_at(kwargs.weighted as usize);
+    let nfeats = columns.len() - 1 + kwargs.bias as usize;
+    let rows = (offsets.as_slice()[run.end] - offsets.as_slice()[run.start]) as usize;
+    let builder = |name: &str, size| {
+        ListPrimitiveChunkedBuilder::<N>::new(name.into(), run.len(), size, N::get_static_dtype())
+    };
+    let mut coeffs = builder("coeffs", if pred { 0 } else { run.len() * nfeats });
+    let mut fitted = builder("pred", if pred { rows } else { 0 });
+    let mut resid = builder("resid", if pred { rows } else { 0 });
+    let mut data = Vec::new();
+    for i in run.clone() {
+        let (start, end) = offsets.start_end(i);
+        let n = end - start;
+        polars_ensure!(n > 0, ComputeError: "input data is empty");
+        polars_ensure!(n >= nfeats, ComputeError: "number of samples must be greater than or equal to number of features");
+        data.clear();
+        for column in columns {
+            data.extend_from_slice(&column[start..end]);
+        }
+        if kwargs.bias {
+            data.resize(data.len() + n, N::Native::one());
+        }
+        let y = MatRef::from_column_major_slice(&data[..n], n, 1);
+        let x = MatRef::from_column_major_slice(&data[n..], n, nfeats);
+        let beta = solve(x, y, weights.first().map(|w| &w[start..end]), kwargs)?;
+        match (beta, pred) {
+            (Some(beta), false) => coeffs.append_slice(beta.col_as_slice(0)),
+            (None, false) => coeffs.append_null(),
+            (Some(beta), true) => {
+                let y_hat = x * &beta;
+                fitted.append_slice(y_hat.col_as_slice(0));
+                resid.append_slice((y - &y_hat).col_as_slice(0));
+            }
+            (None, true) => {
+                fitted.append_iter(std::iter::repeat_n(None, n));
+                resid.append_iter(std::iter::repeat_n(None, n));
+            }
+        }
+    }
+    if !pred {
+        return Ok(coeffs.finish().into_series());
+    }
+    // Two lists per group become one list of structs
+    let fitted = fitted.finish();
+    let columns = [
+        fitted.get_inner().with_name("pred".into()),
+        resid.finish().get_inner().with_name("resid".into()),
+    ];
+    let values = StructChunked::from_series(PlSmallStr::EMPTY, columns[0].len(), columns.iter())?;
+    let values = values.into_series().chunks()[0].clone();
+    let dtype = ListArray::<i64>::default_datatype(values.dtype().clone());
+    let lists = ListArray::<i64>::new(dtype, fitted.offsets()?, values, None);
+    Ok(ListChunked::with_chunk(PlSmallStr::EMPTY, lists).into_series())
+}
 
 fn validate_lengths(inputs: &[Series]) -> PolarsResult<usize> {
     let first = inputs

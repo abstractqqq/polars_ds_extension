@@ -28,6 +28,10 @@ __all__ = [
 ]
 
 
+# Older versions reject packed inputs in `over` and nest the coefficients in `group_by`
+_PACK_GROUPS = tuple(int(v) for v in pl.__version__.split(".")[:2]) >= (1, 28)
+
+
 # Despite the typing requirements in the function signatures, we allow some slack
 # by accepting the most common Series/Array types.
 def lr_formula(s: Any) -> pl.Expr:
@@ -381,7 +385,13 @@ def lin_reg(
             raw = [lr_formula(target), *[lr_formula(z) for z in x]]
             if weighted:
                 raw.insert(0, lr_formula(weights))
-            cols, keep = _lin_reg_skip_inputs(raw, dtype)
+            if weighted or not return_pred:
+                cols, keep = _lin_reg_skip_inputs(raw, dtype)
+            else:
+                # Restoring skipped rows here is slow with many groups, so Rust skips them.
+                # Null them before casting, so that their values need no conversion.
+                complete = pl.all_horizontal([col.is_not_null() for col in raw])
+                cols = [pl.when(complete).then(col).cast(dtype) for col in raw]
         else:
             if weighted:
                 cols = [lr_formula(weights).cast(dtype), lr_formula(target).cast(dtype)]
@@ -389,13 +399,20 @@ def lin_reg(
                 cols = [lr_formula(target).cast(dtype)]
             cols.extend(_lin_reg_predictors(x, dtype, null_policy))
 
+        # Polars calls a plugin once per group. With each column packed into one list per group,
+        # the regression is elementwise: one call gets all groups and fits them in parallel.
+        if _PACK_GROUPS:
+            cols = [col.implode() for col in cols]
         if return_pred:
             result = pl_plugin(
                 symbol=cfg._which_lin_reg("pl_lr_pred"),
                 args=cols,
                 kwargs=lr_kwargs,
+                is_elementwise=_PACK_GROUPS,
                 pass_name_to_apply=True,
             )
+            if _PACK_GROUPS:
+                result = result.explode()
             if keep is not None:
                 result = _lin_reg_restore_predictions(result, keep, dtype)
             return result.alias("lr_pred")
@@ -404,7 +421,8 @@ def lin_reg(
                 symbol=cfg._which_lin_reg("pl_lr"),
                 args=cols,
                 kwargs=lr_kwargs,
-                returns_scalar=True,
+                is_elementwise=_PACK_GROUPS,
+                returns_scalar=not _PACK_GROUPS,
                 pass_name_to_apply=True,
             ).alias("coeffs")
 
