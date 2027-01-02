@@ -121,6 +121,45 @@ pub fn coeff_output(_: &[Field]) -> PolarsResult<Field> {
     ))
 }
 
+/// One list of coefficients per target. The first `last_target_idx` inputs are the targets.
+pub(crate) fn multi_coeff_field(
+    inputs: &[Field],
+    kwargs: &MultiLRKwargs,
+    dtype: DataType,
+) -> PolarsResult<Field> {
+    let fields = inputs
+        .iter()
+        .take(kwargs.last_target_idx)
+        .map(|y| Field::new(y.name().clone(), DataType::List(Box::new(dtype.clone()))))
+        .collect();
+    Ok(Field::new("coeffs".into(), DataType::Struct(fields)))
+}
+
+/// A prediction and a residue column per target.
+pub(crate) fn multi_pred_field(
+    inputs: &[Field],
+    kwargs: &MultiLRKwargs,
+    dtype: DataType,
+) -> PolarsResult<Field> {
+    let fields = inputs
+        .iter()
+        .take(kwargs.last_target_idx)
+        .flat_map(|y| {
+            ["pred", "resid"]
+                .map(|kind| Field::new(format!("{}_{kind}", y.name()).into(), dtype.clone()))
+        })
+        .collect();
+    Ok(Field::new("all_preds".into(), DataType::Struct(fields)))
+}
+
+fn multi_coeff_output(inputs: &[Field], kwargs: MultiLRKwargs) -> PolarsResult<Field> {
+    multi_coeff_field(inputs, &kwargs, DataType::Float64)
+}
+
+fn multi_pred_output(inputs: &[Field], kwargs: MultiLRKwargs) -> PolarsResult<Field> {
+    multi_pred_field(inputs, &kwargs, DataType::Float64)
+}
+
 #[derive(PartialEq)]
 pub enum StandardError {
     SE,
@@ -351,9 +390,7 @@ fn lr_coeffs(inputs: &[Series], kwargs: &LRKwargs) -> PolarsResult<Series> {
     }
 }
 
-// Strictly speaking, this output type is not correct. Should be struct of last_target_idx many
-// coeff_outputs
-#[polars_expr(output_type_func=coeff_output)]
+#[polars_expr(output_type_func_with_kwargs=multi_coeff_output)]
 fn pl_lr_multi(inputs: &[Series], kwargs: MultiLRKwargs) -> PolarsResult<Series> {
     let add_bias = kwargs.bias;
     let solver = kwargs.solver.as_ref().into();
@@ -418,8 +455,7 @@ fn pl_lr_multi(inputs: &[Series], kwargs: MultiLRKwargs) -> PolarsResult<Series>
     Ok(ca.into_series())
 }
 
-// Strictly speaking, this output type is not correct.
-#[polars_expr(output_type_func=pred_residue_output)]
+#[polars_expr(output_type_func_with_kwargs=multi_pred_output)]
 fn pl_lr_multi_pred(inputs: &[Series], kwargs: MultiLRKwargs) -> PolarsResult<Series> {
     let add_bias = kwargs.bias;
     let solver = kwargs.solver.as_ref().into();
