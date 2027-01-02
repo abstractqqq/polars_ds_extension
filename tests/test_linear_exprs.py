@@ -929,9 +929,9 @@ def test_lin_reg_many_small_groups_matches_per_group():
     expected = []
     for g in range(n_groups):
         sub = df.filter(pl.col("g") == g)
-        coef = sub.select(
-            pds.lin_reg("x1", "x2", target="y", add_bias=True).alias("coef")
-        ).row(0)[0]
+        coef = sub.select(pds.lin_reg("x1", "x2", target="y", add_bias=True).alias("coef")).row(0)[
+            0
+        ]
         expected.append(coef)
 
     got = grouped["coef"].to_list()
@@ -958,9 +958,9 @@ def test_lin_reg_with_bias_appended_column_equivalence():
         }
     )
 
-    with_flag = df.select(
-        pds.lin_reg("x1", "x2", target="y", add_bias=True).alias("coef")
-    ).row(0)[0]
+    with_flag = df.select(pds.lin_reg("x1", "x2", target="y", add_bias=True).alias("coef")).row(0)[
+        0
+    ]
     manual = df.select(
         pds.lin_reg("x1", "x2", "ones", target="y", add_bias=False).alias("coef")
     ).row(0)[0]
@@ -1010,9 +1010,7 @@ def test_lin_reg_report_already_float64_cast_guard():
     # Independent NumPy reference for the Float64 path.
     X = np.column_stack([x1, x2, np.ones(n)])
     beta_ref, *_ = np.linalg.lstsq(X, y, rcond=None)
-    np.testing.assert_allclose(
-        rep_f64["beta"].to_list(), beta_ref, rtol=1e-10, atol=1e-12
-    )
+    np.testing.assert_allclose(rep_f64["beta"].to_list(), beta_ref, rtol=1e-10, atol=1e-12)
 
 
 def test_wls_report_multichunked_weights_dont_panic():
@@ -1073,30 +1071,20 @@ def test_lin_reg_multi_target_struct_output():
         }
     )
 
-    multi = df.select(
-        pds.lin_reg(
-            "x1", "x2", target=["y1", "y2"], add_bias=True
-        ).alias("coef")
-    )
+    multi = df.select(pds.lin_reg("x1", "x2", target=["y1", "y2"], add_bias=True).alias("coef"))
     s_multi = multi["coef"].to_list()[0]
 
     # Per-target single-target fits should match the corresponding field
     # of the multi-target struct output.
-    coef_y1 = df.select(
-        pds.lin_reg("x1", "x2", target="y1", add_bias=True).alias("c")
-    ).row(0)[0]
-    coef_y2 = df.select(
-        pds.lin_reg("x1", "x2", target="y2", add_bias=True).alias("c")
-    ).row(0)[0]
+    coef_y1 = df.select(pds.lin_reg("x1", "x2", target="y1", add_bias=True).alias("c")).row(0)[0]
+    coef_y2 = df.select(pds.lin_reg("x1", "x2", target="y2", add_bias=True).alias("c")).row(0)[0]
 
     # Field order in the struct must be preserved by
     # StructChunked::from_columns (mirrors the original DataFrame::new arg
     # order). Field names follow the existing positional convention
     # `target_0`, `target_1`, ...
     keys = list(s_multi.keys())
-    assert keys == ["target_0", "target_1"], (
-        f"unexpected struct field order: {keys}"
-    )
+    assert keys == ["target_0", "target_1"], f"unexpected struct field order: {keys}"
     np.testing.assert_allclose(s_multi["target_0"], coef_y1, rtol=1e-12, atol=1e-12)
     np.testing.assert_allclose(s_multi["target_1"], coef_y2, rtol=1e-12, atol=1e-12)
 
@@ -1117,9 +1105,7 @@ def test_lin_reg_single_big_fit_no_regression_path():
     true_beta = np.array([0.4, -0.2, 0.7, 0.0, -0.1, 0.3])
     y = X @ true_beta + 0.05 * rng.standard_normal(n)
 
-    df = pl.DataFrame(
-        {f"x{i}": X[:, i] for i in range(p)} | {"y": y}
-    )
+    df = pl.DataFrame({f"x{i}": X[:, i] for i in range(p)} | {"y": y})
     pds_coef = df.select(
         pds.lin_reg(*[f"x{i}" for i in range(p)], target="y", add_bias=True).alias("c")
     ).row(0)[0]
@@ -1145,9 +1131,7 @@ def test_lin_reg_null_skip_in_small_group():
     )
     out = (
         df.group_by("g", maintain_order=True)
-        .agg(
-            pds.lin_reg("x", target="y", add_bias=True, null_policy="skip").alias("c")
-        )
+        .agg(pds.lin_reg("x", target="y", add_bias=True, null_policy="skip").alias("c"))
         .sort("g")
     )
 
@@ -1155,9 +1139,7 @@ def test_lin_reg_null_skip_in_small_group():
     expected = []
     for g in [1, 2, 3]:
         sub = df.filter(pl.col("g") == g).drop_nulls()
-        coef = sub.select(
-            pds.lin_reg("x", target="y", add_bias=True).alias("c")
-        ).row(0)[0]
+        coef = sub.select(pds.lin_reg("x", target="y", add_bias=True).alias("c")).row(0)[0]
         expected.append(coef)
 
     for got, exp in zip(out["c"].to_list(), expected):
@@ -1222,9 +1204,7 @@ def test_singular_x_tol_well_conditioned_unchanged(lin_reg_dtype):
         }
     ).with_columns(y=pl.col("x1") - 0.5 * pl.col("x2") + 2.0 * pl.col("x3"))
 
-    coeffs = df.select(
-        pds.lin_reg("x1", "x2", "x3", target="y", add_bias=False).alias("c")
-    )["c"][0]
+    coeffs = df.select(pds.lin_reg("x1", "x2", "x3", target="y", add_bias=False).alias("c"))["c"][0]
     assert coeffs is not None
 
     X = df.select("x1", "x2", "x3").to_numpy()
@@ -1269,9 +1249,9 @@ def test_singular_x_tol_return_pred_nulls(lin_reg_dtype):
 def test_singular_x_tol_multi_target_nulls(lin_reg_dtype):
     # multi-target coeffs path: all target fields null on a gated design.
     df = _collinear_df(n=64).with_columns(y2=pl.col("y") * 0.5 + 1.0)
-    s = df.select(
-        pds.lin_reg("x1", "x2", target=["y", "y2"], add_bias=False).alias("c")
-    )["c"].to_list()[0]
+    s = df.select(pds.lin_reg("x1", "x2", target=["y", "y2"], add_bias=False).alias("c"))[
+        "c"
+    ].to_list()[0]
     assert s["target_0"] is None
     assert s["target_1"] is None
 
@@ -1314,22 +1294,18 @@ def test_singular_x_tol_per_solver(lin_reg_dtype, solver):
     # Gate works regardless of which factorization the solver uses.
     sing, xs = _scaled_singular_df()
     assert (
-        sing.select(
-            pds.lin_reg(*xs, target="y", add_bias=False, solver=solver).alias("c")
-        )["c"][0]
+        sing.select(pds.lin_reg(*xs, target="y", add_bias=False, solver=solver).alias("c"))["c"][0]
         is None
     )
     full, xs2 = _scaled_full_rank_df()
     assert (
-        full.select(
-            pds.lin_reg(*xs2, target="y", add_bias=False, solver=solver).alias("c")
-        )["c"][0]
+        full.select(pds.lin_reg(*xs2, target="y", add_bias=False, solver=solver).alias("c"))["c"][0]
         is not None
     )
 
 
 # ---------------------------------------------------------------------------
-# lin_reg sends its columns to the plugin as one struct
+# lin_reg with and without par_groups
 # ---------------------------------------------------------------------------
 
 
@@ -1379,8 +1355,9 @@ def _lstsq_reference(df: pl.DataFrame, weighted: bool, add_bias: bool, null_poli
         ("one", ["x1", "x2"]),
     ],
 )
+@pytest.mark.parametrize("par_groups", [False, True])
 def test_lin_reg_same_fit_in_every_context(
-    lin_reg_dtype, engine, weighted, add_bias, null_policy, null_columns
+    lin_reg_dtype, engine, weighted, add_bias, null_policy, null_columns, par_groups
 ):
     df = _grouped_lin_reg_df(null_columns)
     expr = pds.lin_reg(
@@ -1390,6 +1367,7 @@ def test_lin_reg_same_fit_in_every_context(
         weights="w" if weighted else None,
         add_bias=add_bias,
         null_policy=null_policy,
+        par_groups=par_groups,
     ).alias("c")
     lf = df.lazy()
     agg = lf.group_by("g").agg(expr).collect(engine=engine).sort("g")
@@ -1412,8 +1390,9 @@ def test_lin_reg_same_fit_in_every_context(
     "null_policy, null_columns",
     [("raise", []), ("ignore", []), ("skip", []), ("skip", ["y", "x1"]), ("zero", ["x1", "x2"])],
 )
+@pytest.mark.parametrize("par_groups", [False, True])
 def test_lin_reg_same_predictions_in_every_context(
-    lin_reg_dtype, engine, weighted, null_policy, null_columns
+    lin_reg_dtype, engine, weighted, null_policy, null_columns, par_groups
 ):
     df = _grouped_lin_reg_df(null_columns)
     expr = pds.lin_reg(
@@ -1424,6 +1403,7 @@ def test_lin_reg_same_predictions_in_every_context(
         add_bias=True,
         null_policy=null_policy,
         return_pred=True,
+        par_groups=par_groups,
     ).alias("p")
     lf = df.lazy()
     agg = lf.group_by("g", maintain_order=True).agg(expr).explode("p").collect(engine=engine)
@@ -1454,18 +1434,20 @@ def test_lin_reg_same_predictions_in_every_context(
 
 
 @pytest.mark.parametrize("null_column", ["y", "x1"])
-def test_lin_reg_null_policy_raise_in_group_by(lin_reg_dtype, null_column):
+@pytest.mark.parametrize("par_groups", [False, True])
+def test_lin_reg_null_policy_raise_in_group_by(lin_reg_dtype, null_column, par_groups):
     df = _grouped_lin_reg_df([null_column])
-    expr = pds.lin_reg("x1", "x2", target="y", null_policy="raise")
+    expr = pds.lin_reg("x1", "x2", target="y", null_policy="raise", par_groups=par_groups)
     with pytest.raises(pl.exceptions.ComputeError, match="null values found in data"):
         df.group_by("g").agg(expr)
 
 
-def test_lin_reg_too_few_rows_in_one_group_raises(lin_reg_dtype):
+@pytest.mark.parametrize("par_groups", [False, True])
+def test_lin_reg_too_few_rows_in_one_group_raises(lin_reg_dtype, par_groups):
     df = _grouped_lin_reg_df([]).filter((pl.col("g") != 2) | (pl.int_range(pl.len()) == 50))
     assert df.filter(pl.col("g") == 2).height == 1
     with pytest.raises(pl.exceptions.ComputeError, match="number of samples must be greater"):
-        df.group_by("g").agg(pds.lin_reg("x1", "x2", target="y"))
+        df.group_by("g").agg(pds.lin_reg("x1", "x2", target="y", par_groups=par_groups))
 
 
 def test_lin_reg_multi_column_target_expr():
@@ -1476,13 +1458,16 @@ def test_lin_reg_multi_column_target_expr():
 
 
 @pytest.mark.parametrize("weights", [None, "w"])
-def test_lin_reg_singular_group_leaves_other_groups_unchanged(lin_reg_dtype, weights):
+@pytest.mark.parametrize("par_groups", [False, True])
+def test_lin_reg_singular_group_leaves_other_groups_unchanged(lin_reg_dtype, weights, par_groups):
     df = _grouped_lin_reg_df([])
     bad = df["g"].unique(maintain_order=True)[1]
     singular = df.with_columns(x2=pl.when(pl.col("g") == bad).then("x1").otherwise("x2"))
     is_bad = pl.col("g") == bad
     for return_pred in (False, True):
-        expr = pds.lin_reg("x1", "x2", target="y", weights=weights, return_pred=return_pred)
+        expr = pds.lin_reg(
+            "x1", "x2", target="y", weights=weights, return_pred=return_pred, par_groups=par_groups
+        )
         got, expected = (
             d.group_by("g", maintain_order=True).agg(expr.alias("out")) for d in (singular, df)
         )
@@ -1498,14 +1483,18 @@ def test_lin_reg_singular_group_leaves_other_groups_unchanged(lin_reg_dtype, wei
 
 
 @pytest.mark.parametrize("return_pred", [False, True])
-def test_lin_reg_invalid_null_policy_raises_without_nulls(lin_reg_dtype, return_pred):
+@pytest.mark.parametrize("par_groups", [False, True])
+def test_lin_reg_invalid_null_policy_raises_without_nulls(lin_reg_dtype, return_pred, par_groups):
     df = _grouped_lin_reg_df([])
-    expr = pds.lin_reg("x1", target="y", null_policy="skp", return_pred=return_pred)
+    expr = pds.lin_reg(
+        "x1", target="y", null_policy="skp", return_pred=return_pred, par_groups=par_groups
+    )
     with pytest.raises(pl.exceptions.ComputeError, match="null_policy"):
         df.select(expr)
 
 
-def test_lin_reg_skip_predictions_convert_only_complete_rows(lin_reg_dtype):
+@pytest.mark.parametrize("par_groups", [False, True])
+def test_lin_reg_skip_predictions_convert_only_complete_rows(lin_reg_dtype, par_groups):
     df = pl.DataFrame(
         {
             "flag": [True, False, True, False, True],
@@ -1513,7 +1502,9 @@ def test_lin_reg_skip_predictions_convert_only_complete_rows(lin_reg_dtype):
             "y": [1.0, 2.0, 4.0, 3.5, None],
         }
     )
-    expr = pds.lin_reg("flag", "text", target="y", add_bias=True, return_pred=True)
+    expr = pds.lin_reg(
+        "flag", "text", target="y", add_bias=True, return_pred=True, par_groups=par_groups
+    )
     got = df.select(expr.alias("p")).unnest("p")
     numeric = df.head(4).with_columns(pl.col("flag", "text").cast(pl.Float64))
     assert_frame_equal(got.head(4), numeric.select(expr.alias("p")).unnest("p"))
@@ -1522,14 +1513,21 @@ def test_lin_reg_skip_predictions_convert_only_complete_rows(lin_reg_dtype):
 
 @pytest.mark.parametrize("l2_reg", [0.0, 0.1])
 @pytest.mark.parametrize("return_pred", [False, True])
-def test_lin_reg_positive_uses_max_iter(lin_reg_dtype, l2_reg, return_pred):
+@pytest.mark.parametrize("par_groups", [False, True])
+def test_lin_reg_positive_uses_max_iter(lin_reg_dtype, l2_reg, return_pred, par_groups):
     x = np.random.default_rng(0).normal(size=(200, 1))
     x = x + 0.05 * np.random.default_rng(1).normal(size=(200, 3))
     df = pl.DataFrame(x, schema=["a", "b", "c"]).with_columns(y=pl.col("a") + 2 * pl.col("b"))
     one, many = (
         df.select(
             pds.lin_reg(
-                *"abc", target="y", positive=True, l2_reg=l2_reg, max_iter=n, return_pred=return_pred
+                *"abc",
+                target="y",
+                positive=True,
+                l2_reg=l2_reg,
+                max_iter=n,
+                return_pred=return_pred,
+                par_groups=par_groups,
             ).alias("out")
         )
         for n in (1, 2000)
@@ -1537,29 +1535,39 @@ def test_lin_reg_positive_uses_max_iter(lin_reg_dtype, l2_reg, return_pred):
     assert not one.equals(many)
 
 
-def test_lin_reg_length_one_input_broadcasts():
+@pytest.mark.parametrize("par_groups", [False, True])
+def test_lin_reg_length_one_input_broadcasts(par_groups):
     df = _grouped_lin_reg_df([]).with_columns(one=pl.lit(1.0))
     for context in (df.select, df.group_by("g", maintain_order=True).agg):
-        expected = context(pds.lin_reg("x1", "one", target="y"))
+        expected = context(pds.lin_reg("x1", "one", target="y", par_groups=par_groups))
         for value in (pl.lit(1.0), pl.col("one").first()):
-            got = context(pds.lin_reg("x1", value, target="y"))
+            got = context(pds.lin_reg("x1", value, target="y", par_groups=par_groups))
             assert_frame_equal(got, expected)
         # Polars finds the mismatch itself when it has to filter nulls first
         errors = (pl.exceptions.ShapeError, pl.exceptions.ComputeError)
         with pytest.raises(errors, match="length"):
-            context(pds.lin_reg("x1", pl.col("x2").head(5), target="y"))
+            context(pds.lin_reg("x1", pl.col("x2").head(5), target="y", par_groups=par_groups))
 
 
 @pytest.mark.parametrize("engine", ["in-memory", "streaming"])
 @pytest.mark.parametrize("weights", [None, "w"])
 @pytest.mark.parametrize("null_policy", ["skip", "raise", "zero", "ignore"])
 @pytest.mark.parametrize("return_pred", [False, True])
-def test_lin_reg_group_by_empty_table(lin_reg_dtype, engine, weights, null_policy, return_pred):
-    if return_pred and weights and null_policy == "skip":
+@pytest.mark.parametrize("par_groups", [False, True])
+def test_lin_reg_group_by_empty_table(
+    lin_reg_dtype, engine, weights, null_policy, return_pred, par_groups
+):
+    if return_pred and null_policy == "skip" and (weights or not par_groups):
         pytest.skip("Restoring skipped rows loses the output dtype of an empty table")
     df = _grouped_lin_reg_df([])
     expr = pds.lin_reg(
-        "x1", "x2", target="y", weights=weights, null_policy=null_policy, return_pred=return_pred
+        "x1",
+        "x2",
+        target="y",
+        weights=weights,
+        null_policy=null_policy,
+        return_pred=return_pred,
+        par_groups=par_groups,
     )
     lf = df.lazy().group_by("g").agg(expr)
     out = df.clear().lazy().group_by("g").agg(expr).collect(engine=engine)
@@ -1570,11 +1578,25 @@ def test_lin_reg_group_by_empty_table(lin_reg_dtype, engine, weights, null_polic
 @pytest.mark.parametrize("engine", ["in-memory", "streaming"])
 @pytest.mark.parametrize("weights", [None, "w"])
 @pytest.mark.parametrize("return_pred", [False, True])
-def test_lin_reg_empty_group_raises(lin_reg_dtype, engine, weights, return_pred):
+@pytest.mark.parametrize("par_groups", [False, True])
+def test_lin_reg_empty_group_raises(lin_reg_dtype, engine, weights, return_pred, par_groups):
     # Every x1 in group 2 is null, so "skip" leaves that group without rows
     df = _grouped_lin_reg_df([]).with_columns(pl.when(pl.col("g") != 2).then("x1").alias("x1"))
     expr = pds.lin_reg(
-        "x1", "x2", target="y", weights=weights, null_policy="skip", return_pred=return_pred
+        "x1",
+        "x2",
+        target="y",
+        weights=weights,
+        null_policy="skip",
+        return_pred=return_pred,
+        par_groups=par_groups,
     )
     with pytest.raises(pl.exceptions.ComputeError, match="input data is empty|number of samples"):
         df.lazy().group_by("g").agg(expr).collect(engine=engine)
+
+
+def test_lin_reg_packs_groups_only_on_request():
+    default = str(pds.lin_reg("x1", target="y"))
+    assert default == str(pds.lin_reg("x1", target="y", par_groups=False))
+    packed = str(pds.lin_reg("x1", target="y", par_groups=True))
+    assert (packed != default) == pds.exprs.expr_linear._PACK_GROUPS

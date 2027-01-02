@@ -244,6 +244,7 @@ def lin_reg(
     null_policy: NullPolicy = "skip",
     positive: bool = False,
     singular_x_tol: float | None = None,
+    par_groups: bool = False,
 ) -> pl.Expr:
     """
     Computes linear regression solution to the equation Ax = y where y is the target (or multiple targets).
@@ -307,6 +308,11 @@ def lin_reg(
         is dtype-aware — `1e-12` for f64 and `1e-6` for f32, since f32 cannot resolve a relative
         determinant below its machine epsilon (~1e-7). Pass `0.0` to disable the gate entirely
         (restoring the pre-gate behavior of always returning a finite solution).
+    par_groups
+        If true, fit the groups of `group_by(...).agg(...)` or `over(...)` in parallel. By default,
+        Polars fits one group at a time. This can be much faster with many small groups, but slower
+        and heavier on CPU and memory with a few large groups or a single fit, so time it on your
+        own data. It is ignored for multi-target regression and on Polars older than 1.28.
     """
 
     if cfg.LIN_REG_EXPR_F64:
@@ -335,6 +341,7 @@ def lin_reg(
                 solver=solver,
                 null_policy=null_policy,
                 singular_x_tol=singular_x_tol,
+                par_groups=par_groups,
             )
         else:
             cols = [lr_formula(t).alias(f"target_{i}").cast(dtype) for i, t in enumerate(target)]
@@ -380,12 +387,13 @@ def lin_reg(
             "singular_x_tol": singular_x_tol,
         }
 
+        pack = par_groups and _PACK_GROUPS
         keep = None
         if isinstance(null_policy, str) and null_policy.lower() == "skip":
             raw = [lr_formula(target), *[lr_formula(z) for z in x]]
             if weighted:
                 raw.insert(0, lr_formula(weights))
-            if weighted or not return_pred:
+            if not pack or weighted or not return_pred:
                 cols, keep = _lin_reg_skip_inputs(raw, dtype)
             else:
                 # Restoring skipped rows here is slow with many groups, so Rust skips them.
@@ -401,17 +409,17 @@ def lin_reg(
 
         # Polars calls a plugin once per group. With each column packed into one list per group,
         # the regression is elementwise: one call gets all groups and fits them in parallel.
-        if _PACK_GROUPS:
+        if pack:
             cols = [col.implode() for col in cols]
         if return_pred:
             result = pl_plugin(
                 symbol=cfg._which_lin_reg("pl_lr_pred"),
                 args=cols,
                 kwargs=lr_kwargs,
-                is_elementwise=_PACK_GROUPS,
+                is_elementwise=pack,
                 pass_name_to_apply=True,
             )
-            if _PACK_GROUPS:
+            if pack:
                 result = result.explode()
             if keep is not None:
                 result = _lin_reg_restore_predictions(result, keep, dtype)
@@ -421,8 +429,8 @@ def lin_reg(
                 symbol=cfg._which_lin_reg("pl_lr"),
                 args=cols,
                 kwargs=lr_kwargs,
-                is_elementwise=_PACK_GROUPS,
-                returns_scalar=not _PACK_GROUPS,
+                is_elementwise=pack,
+                returns_scalar=not pack,
                 pass_name_to_apply=True,
             ).alias("coeffs")
 
