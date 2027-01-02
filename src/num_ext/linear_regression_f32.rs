@@ -7,8 +7,8 @@
 /// but there are some exceptions, mainly from functions with weights. In those cases,
 /// a manual cast need to be used before calling .f64() or .f32() on the series.
 use super::linear_regression::{
-    null_coeffs, null_multi_coeffs, null_multi_pred, null_pred_resid, LRKwargs, MultiLRKwargs,
-    SWWLRKwargs, StandardError,
+    multi_coeff_field, multi_pred_field, null_coeffs, null_multi_coeffs, null_multi_pred,
+    null_pred_resid, LRKwargs, MultiLRKwargs, SWWLRKwargs, StandardError,
 };
 use super::regression_prep::{fit_groups, packed_groups};
 use crate::linear::{
@@ -58,6 +58,14 @@ fn pred_residue_output(inputs: &[Field]) -> PolarsResult<Field> {
         _ => pred_resid_dtype(),
     };
     Ok(Field::new("pred".into(), dtype))
+}
+
+fn multi_coeff_output_f32(inputs: &[Field], kwargs: MultiLRKwargs) -> PolarsResult<Field> {
+    multi_coeff_field(inputs, &kwargs, DataType::Float32)
+}
+
+fn multi_pred_output_f32(inputs: &[Field], kwargs: MultiLRKwargs) -> PolarsResult<Field> {
+    multi_pred_field(inputs, &kwargs, DataType::Float32)
 }
 
 fn coeff_pred_output(_: &[Field]) -> PolarsResult<Field> {
@@ -205,9 +213,7 @@ fn lr_coeffs_f32(inputs: &[Series], kwargs: &LRKwargs) -> PolarsResult<Series> {
     }
 }
 
-// Strictly speaking, this output type is not correct. Should be struct of last_target_idx many
-// coeff_outputs
-#[polars_expr(output_type_func=coeff_output)]
+#[polars_expr(output_type_func_with_kwargs=multi_coeff_output_f32)]
 fn pl_lr_multi_f32(inputs: &[Series], kwargs: MultiLRKwargs) -> PolarsResult<Series> {
     let add_bias = kwargs.bias;
     let solver = kwargs.solver.as_ref().into();
@@ -272,8 +278,7 @@ fn pl_lr_multi_f32(inputs: &[Series], kwargs: MultiLRKwargs) -> PolarsResult<Ser
     Ok(ca.into_series())
 }
 
-// Strictly speaking, this output type is not correct.
-#[polars_expr(output_type_func=pred_residue_output)]
+#[polars_expr(output_type_func_with_kwargs=multi_pred_output_f32)]
 fn pl_lr_multi_pred_f32(inputs: &[Series], kwargs: MultiLRKwargs) -> PolarsResult<Series> {
     let add_bias = kwargs.bias;
     let solver = kwargs.solver.as_ref().into();
@@ -288,8 +293,12 @@ fn pl_lr_multi_pred_f32(inputs: &[Series], kwargs: MultiLRKwargs) -> PolarsResul
     let (mat_slice, nrows, nfeats) =
         series_to_mat_for_multi_lr_f32(inputs, last_target_idx, add_bias, null_policy)?;
 
-    let y = MatRef::from_column_major_slice(&mat_slice[..nrows], nrows, 1);
-    let x = MatRef::from_column_major_slice(&mat_slice[nrows..], nrows, nfeats);
+    let y = MatRef::from_column_major_slice(
+        &mat_slice[..nrows * last_target_idx],
+        nrows,
+        last_target_idx,
+    );
+    let x = MatRef::from_column_major_slice(&mat_slice[nrows * last_target_idx..], nrows, nfeats);
 
     let coeffs = match LRMethods::from((0., kwargs.l2_reg)) {
         LRMethods::Normal | LRMethods::L2 => {

@@ -1600,3 +1600,48 @@ def test_lin_reg_packs_groups_only_on_request():
     assert default == str(pds.lin_reg("x1", target="y", par_groups=False))
     packed = str(pds.lin_reg("x1", target="y", par_groups=True))
     assert (packed != default) == pds.exprs.expr_linear._PACK_GROUPS
+
+
+@pytest.mark.parametrize("engine", ["in-memory", "streaming"])
+@pytest.mark.parametrize("return_pred", [False, True])
+def test_lin_reg_multi_target_in_every_context(lin_reg_dtype, engine, return_pred):
+    df = _grouped_lin_reg_df([])
+    targets = ["y", "w"]
+    expr = pds.lin_reg("x1", "x2", target=targets, add_bias=True, return_pred=return_pred).alias(
+        "m"
+    )
+
+    def single(frame, i):
+        one = pds.lin_reg(
+            "x1", "x2", target=targets[i], add_bias=True, return_pred=return_pred
+        ).alias("m")
+        out = frame.select(one)
+        if return_pred:
+            return out.unnest("m").rename({c: f"target_{i}_{c}" for c in ("pred", "resid")})
+        return out.rename({"m": f"target_{i}"})
+
+    def expected(frame):
+        return pl.concat([single(frame, i) for i in range(2)], how="horizontal")
+
+    parts = df.partition_by("g", maintain_order=True)
+    per_group = pl.concat([expected(part) for part in parts])
+    lf = df.lazy()
+    queries = [
+        (lf.select(expr), expected(df)),
+        (lf.group_by("g", maintain_order=True).agg(expr), per_group),
+        (lf.select(expr.over("g")), per_group),
+    ]
+    if return_pred:
+        queries[1] = (queries[1][0].explode("m"), per_group)
+        # `_grouped_lin_reg_df` keeps each group's rows together
+        queries[2] = (queries[2][0], per_group)
+    else:
+        repeated = per_group.select(pl.all().repeat_by(25).explode())
+        queries[2] = (queries[2][0], repeated)
+
+    for query, want in queries:
+        got = query.collect(engine=engine)
+        assert query.collect_schema() == got.schema
+        assert_frame_equal(
+            got.select("m").unnest("m"), want, check_exact=False, rel_tol=1e-4, abs_tol=1e-4
+        )
