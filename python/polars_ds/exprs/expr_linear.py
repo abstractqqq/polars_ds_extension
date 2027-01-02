@@ -312,7 +312,9 @@ def lin_reg(
         If true, fit the groups of `group_by(...).agg(...)` or `over(...)` in parallel. By default,
         Polars fits one group at a time. This can be much faster with many small groups, but slower
         and heavier on CPU and memory with a few large groups or a single fit, so time it on your
-        own data. It is ignored for multi-target regression and on Polars older than 1.28.
+        own data. It is ignored for multi-target regression and on Polars older than 1.28. For many
+        small groups with several targets, one `lin_reg` per target with `par_groups=True` can be
+        much faster than a single multi-target call.
     """
 
     if cfg.LIN_REG_EXPR_F64:
